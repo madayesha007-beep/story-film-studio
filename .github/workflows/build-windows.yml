@@ -1,0 +1,71 @@
+name: Build Windows installer
+
+on:
+  push:
+    tags: ["v*"]          # push a tag like v1.0.1 -> builds, self-tests and publishes a release
+  workflow_dispatch:      # or run it by hand from the Actions tab (builds + self-tests, no release)
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set version and update source
+        shell: pwsh
+        run: |
+          $v = if ($env:GITHUB_REF -like "refs/tags/v*") { $env:GITHUB_REF_NAME.TrimStart('v') } else { "0.0.0" }
+          "APP_VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Get-Content studio/__init__.py) -replace '__version__ = ".*"', "__version__ = `"$v`"" | Set-Content studio/__init__.py
+          '{"repo": "${{ github.repository }}"}' | Set-Content -Encoding utf8 studio/update_source.json
+
+      - name: Install Python packages
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          pip install -r requirements.txt pyinstaller
+
+      - name: Download ffmpeg
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile ff.zip
+          Expand-Archive ff.zip -DestinationPath ff
+          New-Item -ItemType Directory -Force ffmpeg | Out-Null
+          Get-ChildItem ff -Recurse -Include ffmpeg.exe,ffprobe.exe | Copy-Item -Destination ffmpeg
+
+      - name: Build the app (PyInstaller)
+        run: pyinstaller packaging/studio.spec --noconfirm
+
+      - name: Self-test the built app (voice + a short render)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\StoryFilmStudio\StoryFilmStudio.exe" -ArgumentList "--selftest" -Wait -PassThru
+          $log = Join-Path $env:LOCALAPPDATA "StoryFilmStudio\logs\selftest.log"
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0) { Write-Error "Self-test failed with exit code $($p.ExitCode)"; exit 1 }
+
+      - name: Build the installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DMyAppVersion=$env:APP_VERSION" packaging\installer.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StoryFilmStudio-Setup
+          path: packaging/Output/*.exe
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: packaging/Output/*.exe
+          generate_release_notes: true

@@ -1,0 +1,61 @@
+# Story Film Studio
+
+A Windows app that makes complete 10-15 minute emotional stickman story films for YouTube (and vertical Shorts):
+story ideas, outline, script, narration voice, captions, animation, camera, glow, weather, music, every sound effect,
+YouTube-loudness mixing, A/B/C thumbnails, title, description with chapters, tags and a Word upload sheet.
+
+Created by KHANOO — AI Video Creation Tutorials.
+
+## Install (Windows 10/11, 64-bit)
+
+1. Open this repository's **Releases** page and download `StoryFilmStudio-Setup-<version>.exe`.
+2. Run it. If Windows SmartScreen shows "Windows protected your PC", click **More info → Run anyway** (the installer is not code-signed).
+3. Start **Story Film Studio** from the desktop shortcut.
+4. First start: click **Download voices** (about 350 MB, one time).
+5. **Settings → Claude API key**: paste a key from console.anthropic.com (API Keys) and click **Save & test**.
+
+Laptop guide: 4+ cores and 8 GB RAM work (an 11-minute film: preview about 8-12 min, final 1080p about 20-35 min).
+Close Chrome while the final video renders.
+
+## Make a film
+
+Films → choose a template → 1 Idea → 2 Color → 3 Length/ending/language → 4 Outline → 5 Script → 6 Film plan →
+7 Render (preview, then final) → 8 Publish (thumbnails, title, description, tags, upload sheet).
+At steps 6-8 you can type any change ("make the hospital scene rainy", "rename Jake to Mike") and render again.
+
+Claude (the AI that writes) is paid per use on your Anthropic account: roughly $1-3 per film with Claude Opus 5.5,
+about half with Claude Sonnet 5.5 (Settings → Model). Voice, animation, music and sound run free on your computer.
+
+## Templates
+
+**Templates** page: view the built-in ones, **Duplicate** to make your own and edit its prompts (system, ideas,
+outline, script, timeline, change, resize) and `template.json` (length range, endings, languages, vertical),
+**Export** to share as a .zip, **Import** a .zip someone sends you. Built-in templates improve with app updates;
+your own templates are never touched by updates.
+
+## Updates
+
+The app checks this repository's latest release when it starts and offers **Install update**. Films, templates and
+settings are kept. (The repository must be public for the app to see releases without signing in.)
+
+To publish a new version: push a tag, e.g.
+
+```bash
+git tag v1.0.1
+```
+
+```bash
+git push origin v1.0.1
+```
+
+GitHub Actions builds the installer on Windows, self-tests it (voice + a short render), and attaches
+`StoryFilmStudio-Setup-1.0.1.exe` to a new release. Every installed app then offers the update.
+
+## For developers
+
+- `engine/` — the film engine (Pillow + numpy → ffmpeg, Kokoro offline TTS, synthesized SFX and score, QC, thumbnails).
+- `studio/` — the desktop app (pywebview window, Claude API workflow, templates, projects, updater).
+- `ui/` — the app's HTML/CSS/JS. `templates/` — built-in templates. `reference/` — the timeline.json reference.
+- `SKILL.md` — this repository is also a Claude Code skill (story-film).
+- Run from source: `pip install -r requirements.txt`, then `python studio/main.py` (or `--selftest`).
+- Tests: `python tests/test_app_flow.py` runs the whole app flow with Claude mocked.

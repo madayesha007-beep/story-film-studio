@@ -1,0 +1,115 @@
+{
+  "title": "The Last Train",
+  "color": "Gold",
+  "language": "en",
+  "target_minutes": 2,
+  "ending": "hopeful",
+  "narrator": {"voice": "am_michael", "speed": 0.92},
+  "glow_start": 0.35,
+  "cast": {
+    "ali": {"name": "Ali", "protagonist": true, "markers": [], "age": "adult"},
+    "sara": {"name": "Sara", "markers": ["long_hair", "dress"], "voice": "af_heart", "age": "adult"}
+  },
+  "chapters": [
+    {
+      "title": "Cold Open",
+      "cold_open": true,
+      "title_card": true,
+      "mood": "empty",
+      "scenes": [
+        {
+          "id": "open_station",
+          "set": "station",
+          "light": "night",
+          "camera": "slow_push",
+          "focus": "ali",
+          "glow": 0.3,
+          "actors": {"ali": {"at": "bench_left", "pose": "sit_sad", "face": "right", "hold": "letter"}},
+          "beats": [
+            {"say": "Every night at nine, I sit on this bench.", "do": [{"set": "train", "do": "depart", "at": 0.5}]},
+            {"say": "The last train leaves. And she is never on it.", "sfx": [{"name": "sigh", "actor": "ali", "at": 1.2}]},
+            {"say": "But it didn't start like this...", "pause": 1.2, "music": "cut"}
+          ]
+        }
+      ]
+    },
+    {
+      "title": "The Promise",
+      "mood": "tender",
+      "scenes": [
+        {
+          "id": "park_meet",
+          "set": "park",
+          "light": "warm",
+          "weather": "specks",
+          "camera": "push_in",
+          "focus": "bench_center",
+          "glow": 0.6,
+          "actors": {
+            "ali": {"at": "bench_left", "pose": "sit", "face": "right"},
+            "sara": {"at": "offscreen_right", "pose": "stand", "face": "left", "hold": "photo"}
+          },
+          "beats": [
+            {"say": "I met Sara on a bench like this one.", "do": [{"actor": "sara", "do": "walk", "to": "bench_right", "at": 0.3}]},
+            {"say": "She laughed at my terrible jokes. Nobody else did.", "do": [{"actor": "sara", "do": "pose", "pose": "sit", "at": 0.1}, {"actor": "ali", "do": "turn", "face": "right"}], "glow": 0.9},
+            {"line": {"actor": "sara", "text": "Wait for me. I'll come back.", "speak": true}, "do": [{"actor": "sara", "do": "give", "to": "ali", "at": 0.6}], "pause": 0.8},
+            {"say": "I promised her I would.", "do": [{"actor": "ali", "do": "pose", "pose": "hold_chest", "at": 0.2}], "pause": 0.8, "camera": {"zoom": 1.2, "focus": "ali"}}
+          ]
+        }
+      ]
+    },
+    {
+      "title": "The Call",
+      "time_jump": "2 years later",
+      "mood": "heartbreak",
+      "scenes": [
+        {
+          "id": "room_call",
+          "set": "room",
+          "light": "cold",
+          "weather": "rain",
+          "camera": "wide",
+          "glow": 0.7,
+          "actors": {"ali": {"at": "center", "pose": "stand", "face": "right"}},
+          "objects": [{"id": "phone", "type": "phone", "at": "table", "on": "table"}],
+          "beats": [
+            {"say": "Then one night, the phone rang.", "do": [{"object": "phone", "do": "ring", "at": 0.1, "dur": 3.2}, {"actor": "ali", "do": "walk", "to": 1240, "at": 0.6}]},
+            {"say": "It was her mother.", "do": [{"object": "phone", "do": "hide", "dur": 0.2}, {"actor": "ali", "do": "hold", "item": "phone"}, {"actor": "ali", "do": "pose", "pose": "phone", "at": 0.1}], "hold": 2.5},
+            {"say": "Sara had been sick for months. She never told me.", "do": [{"fx": "shake", "amp": 0.8, "at": 2.2}, {"actor": "ali", "do": "drop", "at": 2.2}], "glow": 0.15, "music": "cut", "music_at": 2.2},
+            {"hold": 4.0, "do": [{"actor": "ali", "do": "pose", "pose": "kneel_cry", "dur": 0.7}], "camera": {"zoom": 1.22, "focus": "ali"}}
+          ]
+        }
+      ]
+    },
+    {
+      "title": "The Letter",
+      "mood": "hope",
+      "scenes": [
+        {
+          "id": "grave_dawn",
+          "set": "grave",
+          "light": "sunrise",
+          "weather": "sunrise",
+          "camera": "push_in",
+          "focus": "ali",
+          "glow": 0.15,
+          "actors": {"ali": {"at": "kneel_spot", "pose": "kneel", "face": "right", "hold": "letter"}},
+          "objects": [{"id": "flowers", "type": "flowers", "at": "grave", "dx": 95, "on": "grave", "visible": false}],
+          "beats": [
+            {"say": "She left me one letter.", "do": [{"actor": "ali", "do": "pose", "pose": "kneel_pray"}]},
+            {"say": "It said, don't wait for the train. Live.", "pause": 1.0, "do": [{"object": "flowers", "do": "show", "at": 1.0}]},
+            {"say": "So, for the first time in two years, I stood up.", "do": [{"actor": "ali", "do": "pose", "pose": "stand", "at": 0.6, "dur": 1.2}], "glow": 1.0, "glow_time": 3.0},
+            {"hold": 3.0, "do": [{"actor": "ali", "do": "pose", "pose": "look_up", "dur": 1.2}], "camera": {"zoom": 1.0, "focus": "ali", "weight": 0.2}}
+          ]
+        }
+      ]
+    }
+  ],
+  "question": {"text": "Would you have waited?", "key": "YOU"},
+  "thumbnail": {"scene": "open_station", "at": 0.6, "text": "SHE NEVER CAME", "key": "NEVER"},
+  "youtube": {
+    "title": "He Waited for Her Every Night… The Last Train (Sad Stickman Story)",
+    "description": "A love story about a promise, a train, and one last letter.\nWatch till the end.\nWould you have waited? Tell us in the comments.",
+    "tags": ["sad story", "stickman", "love story", "heartbreak", "animated story", "emotional", "breakup", "true love", "waiting", "last letter", "sad animation", "story time", "life lessons", "short film", "stickman animation"]
+  }
+}

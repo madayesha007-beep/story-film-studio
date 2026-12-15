@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+build/
+dist/
+ffmpeg/
+ff/
+ff.zip
+packaging/Output/
+studio/update_source.json
+out/
+audio/

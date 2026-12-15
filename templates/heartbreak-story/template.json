@@ -1,0 +1,14 @@
+{
+  "id": "heartbreak-story",
+  "name": "Heartbreak Story Film",
+  "description": "10-15 minute emotional stickman story: love, money, loss, family, regret. One glowing hero across years, chapter cards, time jumps, and a question for the comments.",
+  "version": 1,
+  "author": "KHANOO",
+  "minutes": {"min": 10, "max": 15, "default": 12},
+  "endings": ["Hopeful", "Tragic", "Twist"],
+  "languages": {"en": "English", "en-gb": "English (UK)", "hi": "Hindi"},
+  "vertical": false,
+  "words_per_minute": 115,
+  "prompts": {"system": "system.md", "ideas": "ideas.md", "outline": "outline.md", "script": "script.md",
+              "timeline": "timeline.md", "change": "change.md", "resize": "resize.md"}
+}

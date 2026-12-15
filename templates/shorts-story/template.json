@@ -1,0 +1,13 @@
+{
+  "id": "shorts-story",
+  "name": "Sad Story Short (vertical)",
+  "description": "45-90 second vertical stickman story for YouTube Shorts: one wound, one twist, one question. Renders 1080x1920.",
+  "version": 1,
+  "author": "KHANOO",
+  "minutes": {"min": 0.75, "max": 1.5, "default": 1},
+  "endings": ["Twist", "Hopeful", "Tragic"],
+  "languages": {"en": "English", "en-gb": "English (UK)", "hi": "Hindi"},
+  "vertical": true,
+  "words_per_minute": 135,
+  "prompts": {"outline": "outline.md", "script": "script.md", "timeline": "timeline.md"}
+}
