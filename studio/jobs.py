@@ -28,6 +28,9 @@ class Job:
         self.cancel = threading.Event()
         self.started = time.time()
         self.finished = None
+        self.paste = None  # copy & paste mode: {"prompt": ..., "fresh": bool, "n": count}
+        self._paste_cb = None
+        self._paste_n = 0
 
     def log(self, msg):
         for line in str(msg).splitlines() or [""]:
@@ -37,6 +40,22 @@ class Job:
         self.live += chunk
         if len(self.live) > 60000:
             self.live = self.live[-60000:]
+
+    def wait_for_paste(self, prompt, callback, fresh_chat=True):
+        self._paste_n += 1
+        self._paste_cb = callback
+        self.paste = {"prompt": prompt, "fresh": bool(fresh_chat), "n": self._paste_n, "chars": len(prompt)}
+
+    def end_paste(self):
+        self.paste = None
+        self._paste_cb = None
+
+    def submit_paste(self, text):
+        cb = self._paste_cb
+        if not cb:
+            return False
+        cb(text)
+        return True
 
     def set_stage(self, name):
         self.stage = name
@@ -57,6 +76,7 @@ class Job:
             "result": self.result,
             "error": self.error,
             "elapsed": round((self.finished or time.time()) - self.started),
+            "paste": self.paste,
         }
 
 

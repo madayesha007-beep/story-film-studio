@@ -54,6 +54,7 @@ async function runJob(startPromise, label) {
     $("#act-log").textContent = "";
     $("#act-live").textContent = "";
     let since = 0;
+    let shownPaste = 0;
     const tick = async () => {
       let j;
       try {
@@ -73,19 +74,64 @@ async function runJob(startPromise, label) {
         lv.textContent = j.live;
         lv.scrollTop = lv.scrollHeight;
       }
-      $("#act-stage").textContent = label + (j.stage ? ` — ${j.stage}` : "");
+      if (j.paste && j.paste.n !== shownPaste) {
+        shownPaste = j.paste.n;
+        showPaste(id, j.paste, label);
+      } else if (!j.paste) hidePaste();
+      $("#act-stage").textContent = label + (j.stage ? ` — ${j.stage}` : "") + (j.paste ? " — waiting for your paste" : "");
       $("#act-time").textContent = fmtTime(j.elapsed);
       const bar = $("#act-bar");
       if (j.progress === null || j.progress === undefined) ((bar.className = "indet"), (bar.style.width = ""));
       else ((bar.className = ""), (bar.style.width = Math.round(j.progress * 100) + "%"));
       if (j.status === "running") return setTimeout(tick, 700);
       S.activeJob = null;
+      hidePaste();
       panel.classList.add("hidden");
       if (j.status === "done") resolve(j.result);
       else reject(new Error(j.status === "cancelled" ? "Cancelled." : j.error || "Failed"));
     };
     tick();
   });
+}
+
+function hidePaste() {
+  $("#paste").classList.add("hidden");
+}
+function showPaste(jobId, paste, label) {
+  $("#paste-n").textContent = label + " \u00b7 step " + paste.n;
+  $("#paste-hint").innerHTML = paste.fresh
+    ? "Open a <b>new chat</b> in claude.ai, Gemini or ChatGPT, paste the prompt and send it."
+    : "Paste the prompt into the <b>same chat</b> as the previous step and send it.";
+  $("#paste-prompt").value = paste.prompt;
+  $("#paste-size").textContent = Math.round(paste.chars / 1000) + "k characters";
+  $("#paste-answer").value = "";
+  $("#paste").classList.remove("hidden");
+  $("#paste-copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(paste.prompt);
+    } catch {
+      const ta = $("#paste-prompt");
+      ta.closest("details").open = true;
+      ta.select();
+      document.execCommand("copy");
+    }
+    toast("Prompt copied. Paste it into the AI chat.");
+  };
+  $$("[data-chat]").forEach((b) => (b.onclick = () => API.open_url(b.dataset.chat)));
+  $("#paste-send").onclick = async () => {
+    const text = $("#paste-answer").value.trim();
+    if (!text) return toast("Paste the AI's answer first.", true);
+    try {
+      await call("submit_paste", jobId, text);
+      hidePaste();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+  $("#paste-cancel").onclick = () => {
+    API.cancel(jobId);
+    hidePaste();
+  };
 }
 
 /* ------------------------------------------------------------------ navigation */
@@ -118,7 +164,7 @@ function renderHome() {
     <h1>Your films</h1>
     <p class="sub">Pick a template, choose a story, approve the outline and script, and the studio makes the whole film:
       voice, captions, animation, music, sound effects, thumbnails and the YouTube upload kit.</p>
-    ${!S.boot.settings.api_key_set ? `<div class="notice">Add your Claude API key in <a href="#" id="go-settings" style="color:var(--accent)">Settings</a> before writing a story. Rendering works offline.</div>` : ""}
+    ${writerNotice()}
     <h2>Start a new film</h2>
     <div class="grid g2">${S.templates.map(tplCard).join("")}</div>
     <h2>Recent</h2>
@@ -141,6 +187,22 @@ function renderHome() {
       renderSettings();
       show("settings");
     };
+}
+function writerNotice() {
+  const s = S.boot.settings;
+  const go = '<a href="#" id="go-settings" style="color:var(--accent)">Settings</a>';
+  if ((s.writer || "manual") === "manual")
+    return (
+      '<div class="notice">Free mode: each writing step gives you a prompt to paste into a free AI chat (claude.ai, Gemini or ChatGPT). ' +
+      "For fully automatic writing, add a free Gemini key in " +
+      go +
+      ".</div>"
+    );
+  if (s.writer === "gemini" && !s.gemini_key_set)
+    return '<div class="notice">Add your free Gemini key in ' + go + " before writing a story.</div>";
+  if (s.writer === "claude" && !s.api_key_set)
+    return '<div class="notice">Add your Claude API key in ' + go + " before writing a story.</div>";
+  return "";
 }
 function tplCard(t) {
   const m = t.minutes || {};
@@ -190,7 +252,7 @@ function renderProject() {
   const v = $("#view-project");
   v.innerHTML = `
     <div class="row"><h1 contenteditable="true" id="ptitle" spellcheck="false">${esc(p.title)}</h1><span class="spacer"></span>
-      <span class="pill" title="Claude API cost so far for this film">AI cost ${money(p.cost)}</span>
+      <span class="pill" title="AI writer cost so far for this film">${(S.boot.settings.writer || "manual") === "claude" || p.cost > 0 ? "AI cost " + money(p.cost) : "AI writer: free"}</span>
       <button class="btn small ghost" id="open-folder">${ic("folder-open")}Open folder</button>
       <button class="btn small danger" id="del-proj">${ic("trash-2")}Delete</button></div>
     <div class="muted" style="margin-bottom:6px">${esc(p.template_name)}</div>
@@ -651,18 +713,47 @@ async function editTemplate(tid) {
 /* ------------------------------------------------------------------ settings */
 function renderSettings() {
   const s = S.boot.settings;
+  const w = s.writer || "manual";
   $("#view-settings").innerHTML = `
     <h1>Settings</h1>
     <div class="card">
-      <h3>Claude API key</h3>
-      <p class="muted" style="margin-top:0">Claude writes the ideas, outlines, scripts and scene plans. Create a key at console.anthropic.com (API Keys) and paste it here.
-        It is stored only on this computer. ${s.api_key_set ? `Current key: <b>${esc(s.api_key_hint)}</b>` : "No key set yet."}</p>
-      <div class="row"><input type="password" id="key" placeholder="sk-ant-..." style="flex:1"><button class="btn" id="test">${ic("key-round")}Save &amp; test</button>
-      ${s.api_key_set ? `<button class="btn small danger" id="clr">Remove</button>` : ""}</div>
-      <label>Model</label><select id="model">${Object.entries(s.models)
-        .map(([k, v]) => `<option value="${k}">${esc(v)}</option>`)
-        .join("")}</select>
-      <label>Writing depth</label><select id="effort"><option value="medium">Medium (faster, cheaper)</option><option value="high">High (recommended)</option><option value="xhigh">Extra high</option></select>
+      <h3>AI writer</h3>
+      <p class="muted" style="margin-top:0">The AI writer creates the story ideas, outline, script and scene plan. Voice, animation, music,
+        sound and rendering are always free on this computer.</p>
+      <div class="grid g3" id="writers">${Object.entries(s.writers)
+        .map(
+          ([k, v]) =>
+            `<div class="card idea writer ${k === w ? "sel" : ""}" data-w="${k}"><h3>${esc(v[0])}</h3><p>${esc(v[1])}</p></div>`,
+        )
+        .join("")}</div>
+      <div id="w-manual" class="wbox">
+        <p class="muted">Each writing step shows a prompt. Click <b>Copy</b>, paste it into a free AI chat, copy its whole answer and paste it back
+          into the app. Use one chat per step; a new film plan takes about 8–12 pastes. Works with:</p>
+        <div class="row"><button class="btn small" data-url="https://claude.ai/new">${ic("external-link")}claude.ai</button>
+          <button class="btn small" data-url="https://gemini.google.com/app">${ic("external-link")}Gemini</button>
+          <button class="btn small" data-url="https://chatgpt.com/">${ic("external-link")}ChatGPT</button></div>
+      </div>
+      <div id="w-gemini" class="wbox">
+        <p class="muted">Get a free key at Google AI Studio (sign in with Google, then <b>Create API key</b>) and paste it here.
+          Free keys have daily limits; on the free tier Google may use what you send to improve its products.
+          ${s.gemini_key_set ? `Current key: <b>${esc(s.gemini_key_hint)}</b>` : "No key set yet."}</p>
+        <div class="row"><button class="btn small" data-url="https://aistudio.google.com/apikey">${ic("external-link")}Get a free key</button></div>
+        <div class="row" style="margin-top:10px"><input type="password" id="gkey" placeholder="AIza..." style="flex:1">
+          ${s.gemini_key_set ? `<button class="btn small danger" id="gclr">Remove</button>` : ""}</div>
+        <label>Gemini model</label><div class="row"><select id="gmodel" style="flex:1"><option>${esc(s.gemini_model)}</option></select>
+          <button class="btn small" id="gref">${ic("refresh-cw")}Refresh list</button></div>
+      </div>
+      <div id="w-claude" class="wbox">
+        <p class="muted">Paid per use on your Anthropic account (console.anthropic.com, API Keys). Best quality.
+          ${s.api_key_set ? `Current key: <b>${esc(s.api_key_hint)}</b>` : "No key set yet."}</p>
+        <div class="row"><input type="password" id="key" placeholder="sk-ant-..." style="flex:1">
+          ${s.api_key_set ? `<button class="btn small danger" id="clr">Remove</button>` : ""}</div>
+        <label>Model</label><select id="model">${Object.entries(s.models)
+          .map(([k, v]) => `<option value="${k}">${esc(v)}</option>`)
+          .join("")}</select>
+        <label>Writing depth</label><select id="effort"><option value="medium">Medium (faster, cheaper)</option><option value="high">High (recommended)</option><option value="xhigh">Extra high</option></select>
+      </div>
+      <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn" id="test">${ic("key-round")}Save &amp; test</button></div>
     </div>
     <div class="card" style="margin-top:14px">
       <h3>Studio</h3>
@@ -674,7 +765,37 @@ function renderSettings() {
     </div>`;
   $("#model").value = s.model;
   $("#effort").value = s.effort;
+  let writer = w;
+  const showWriter = () => {
+    $$(".wbox").forEach((b) => b.classList.toggle("hidden", b.id !== "w-" + writer));
+    $$(".writer").forEach((c) => c.classList.toggle("sel", c.dataset.w === writer));
+    $("#test").classList.toggle("hidden", writer === "manual");
+  };
+  $$(".writer").forEach((c) => (c.onclick = () => ((writer = c.dataset.w), showWriter())));
+  showWriter();
+  $$("[data-url]").forEach((b) => (b.onclick = () => API.open_url(b.dataset.url)));
+  $("#gref").onclick = async () => {
+    try {
+      const k = $("#gkey").value.trim();
+      if (k) S.boot.settings = (await call("save_settings", { gemini_key: k, writer })).settings;
+      const r = await call("gemini_models");
+      $("#gmodel").innerHTML = r.models.map((m) => `<option>${esc(m)}</option>`).join("");
+      if (r.models.includes(s.gemini_model)) $("#gmodel").value = s.gemini_model;
+      toast(`${r.models.length} models found.`);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+  const gclr = $("#gclr");
+  if (gclr)
+    gclr.onclick = async () => {
+      S.boot.settings = (await call("save_settings", { clear_gemini_key: true })).settings;
+      renderSettings();
+    };
   const values = () => ({
+    writer,
+    gemini_key: $("#gkey").value,
+    gemini_model: $("#gmodel").value,
     model: $("#model").value,
     effort: $("#effort").value,
     channel_name: $("#chan").value,
@@ -698,8 +819,8 @@ function renderSettings() {
     try {
       const r = await call("save_settings", values());
       S.boot.settings = r.settings;
-      await runJob(API.test_key(), "Testing the API key");
-      toast("The key works.");
+      await runJob(API.test_key(), "Testing the AI writer");
+      toast("It works.");
       renderSettings();
     } catch (e) {
       toast(e.message, true);

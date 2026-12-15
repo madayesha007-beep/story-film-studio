@@ -95,8 +95,10 @@ class Template:
 
         return re.sub(r"\{\{([A-Z_]+)\}\}", sub, text)
 
-    def system_prompt(self, channel: str) -> str:
-        """Stable system prompt (cached): template rules + the engine's timeline reference."""
+    def system_prompt(self, channel: str, reference: bool = True) -> str:
+        """Stable system prompt (cached): template rules + (for planning steps) the engine's timeline reference."""
+        if not reference:
+            return self.render("system", CHANNEL=channel)
         ref = (RES / "reference" / "timeline.md").read_text(encoding="utf-8")
         example = (RES / "reference" / "example_timeline.json").read_text(encoding="utf-8")
         return (

@@ -71,7 +71,7 @@ class Api:
     def save_settings(self, values: dict):
         try:
             s = dict(self._settings)
-            for k in ("model", "effort", "projects_dir", "channel_name"):
+            for k in ("model", "effort", "projects_dir", "channel_name", "writer", "gemini_model"):
                 if values.get(k) not in (None, ""):
                     s[k] = values[k]
             if "workers" in values:
@@ -83,6 +83,11 @@ class Api:
                 s["api_key"] = key
             if values.get("clear_key"):
                 s["api_key"] = ""
+            gkey = (values.get("gemini_key") or "").strip()
+            if gkey:
+                s["gemini_key"] = gkey
+            if values.get("clear_gemini_key"):
+                s["gemini_key"] = ""
             cfg.save(s)
             self._settings = cfg.load()
             return _ok(settings=cfg.public(self._settings))
@@ -90,14 +95,38 @@ class Api:
             return _err(e)
 
     def test_key(self):
-        def run(job):
-            from .llm import Claude
+        """Test the selected AI writer with a tiny request."""
 
-            c = Claude(self._settings)
-            reply = c.ask("You are a connection test.", "Reply with the single word: ready", effort="low", max_tokens=2000)
-            return {"reply": reply[:40]}
+        def run(job):
+            from .llm import make_writer
+
+            w = make_writer(self._settings, job)
+            reply = w.ask("You are a connection test.", "Reply with the single word: ready", effort="low", max_tokens=2000)
+            return {"reply": reply[:40], "writer": w.name}
 
         return self._start("test_key", None, run)
+
+    def gemini_models(self):
+        try:
+            from .llm import gemini_models
+
+            return _ok(models=gemini_models(self._settings.get("gemini_key", "")))
+        except Exception as e:
+            return _err(e)
+
+    def submit_paste(self, job_id, text):
+        j = self._jobs.get(job_id)
+        if not j or not j.submit_paste(text or ""):
+            return _err("This step is no longer waiting for an answer.")
+        return _ok()
+
+    def open_url(self, url):
+        import webbrowser
+
+        if not str(url).startswith("https://"):
+            return _err("only https links")
+        webbrowser.open(url)
+        return _ok()
 
     # ---------------------------------------------------------- jobs
     def _start(self, kind, pid, fn, *args):

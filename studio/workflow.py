@@ -16,8 +16,9 @@ from engine import pipeline
 from engine import timeline as tlmod
 from engine.common import FilmError, fmt_time, parse_colors
 
+from . import chunked
 from . import templates as tpl
-from .llm import Claude, LLMError, extract_json
+from .llm import LLMError, extract_json, make_writer
 
 STEPS = ["idea", "color", "options", "outline", "script", "film", "render", "publish"]
 LANG_NAMES = {"en": "English", "en-gb": "English (UK)", "hi": "Hindi", "ur": "Urdu"}
@@ -160,11 +161,15 @@ def _vars(p: Project, settings: dict) -> dict:
     }
 
 
-def _claude(settings):
-    return Claude(settings)
+def _writer(settings, job):
+    return make_writer(settings, job)
 
 
-def _track_cost(p: Project, c: Claude, _unused: float = 0.0):
+def _sys(t, settings, reference=True):
+    return t.system_prompt(settings.get("channel_name"), reference=reference)
+
+
+def _track_cost(p: Project, c, _unused: float = 0.0):
     """Add what this client has spent since the last call (safe to call repeatedly)."""
     billed = getattr(c, "_billed", 0.0)
     now = c.cost()
@@ -179,16 +184,14 @@ def _note(p: Project, what: str):
 # ------------------------------------------------------------------ writing steps
 def gen_ideas(job, p: Project, settings: dict):
     t = tpl.Template(p.s["template"])
-    c = _claude(settings)
+    c = _writer(settings, job)
     job.set_stage("ideas")
-    job.log("Asking Claude for 10 story ideas ...")
-    reply = c.ask(
-        t.system_prompt(settings.get("channel_name")), t.render("ideas", **_vars(p, settings)), effort="medium", on_text=job.text
-    )
+    job.log(f"Asking {c.name} for 10 story ideas ...")
+    reply = c.ask(_sys(t, settings, False), t.render("ideas", **_vars(p, settings)), effort="medium", on_text=job.text)
     data = extract_json(reply)
     ideas = [i for i in data.get("ideas", []) if isinstance(i, dict) and i.get("title")]
     if not ideas:
-        raise LLMError("Claude's reply had no story ideas in it. Try again.")
+        raise LLMError("The answer had no story ideas in it. Try again.")
     p.s["ideas"] = ideas[:10]
     _track_cost(p, c, 0.0)
     p.save()
@@ -229,7 +232,7 @@ def gen_script(job, p: Project, settings: dict, feedback: str = ""):
 
 def _gen_text(job, p, settings, key, feedback):
     t = tpl.Template(p.s["template"])
-    c = _claude(settings)
+    c = _writer(settings, job)
     job.set_stage(key)
     v = _vars(p, settings)
     prompt = t.render(key, **v)
@@ -240,8 +243,8 @@ def _gen_text(job, p, settings, key, feedback):
             f"Change the {key} as follows, and keep everything else as it is:\n\n{feedback.strip()}\n\n"
             f"Reply with the complete updated {key} only, in the same format."
         )
-    job.log(f"Claude is writing the {key} ...")
-    text = c.ask(t.system_prompt(settings.get("channel_name")), prompt, history=history, effort="high", on_text=job.text)
+    job.log(f"{c.name} is writing the {key} ...")
+    text = c.ask(_sys(t, settings, False), prompt, history=history, effort="high", on_text=job.text)
     p.s[key] = text.strip()
     if key == "outline":
         m = re.search(r"^\s*#+\s*(.+)$", text, re.M) or re.search(r"\*\*(.+?)\*\*", text)
@@ -262,8 +265,8 @@ def approve(p: Project, key: str, text: str):
 
 
 # ------------------------------------------------------------------ timeline + timing
-def _validate_loop(job, c: Claude, system: str, prompt: str, first_reply: str, tries=3):
-    """Parse + validate a timeline; feed errors back to Claude until it is valid."""
+def _validate_loop(job, c, system: str, prompt: str, first_reply: str, tries=3):
+    """Parse + validate a timeline; feed errors back to the writer until it is valid."""
     history = [{"role": "user", "content": prompt}]
     reply = first_reply
     for attempt in range(tries + 1):
@@ -290,13 +293,16 @@ def _validate_loop(job, c: Claude, system: str, prompt: str, first_reply: str, t
 def make_film_plan(job, p: Project, settings: dict):
     """Script -> validated timeline.json -> voiced, timed plan within 10 s of the target."""
     t = tpl.Template(p.s["template"])
-    c = _claude(settings)
-    system = t.system_prompt(settings.get("channel_name"))
+    c = _writer(settings, job)
+    system = _sys(t, settings)
     job.set_stage("timeline")
-    job.log("Claude is planning every scene (blocking, poses, camera, sounds, thumbnails) ...")
+    job.log(f"{c.name} is planning every scene (blocking, poses, camera, sounds, thumbnails) ...")
     prompt = t.render("timeline", **_vars(p, settings))
-    reply = c.ask(system, prompt, effort="high", on_text=job.text)
-    tl = _validate_loop(job, c, system, prompt, reply)
+    if c.chunked:
+        tl = chunked.plan_film(job, c, system, prompt)
+    else:
+        reply = c.ask(system, prompt, effort="high", on_text=job.text)
+        tl = _validate_loop(job, c, system, prompt, reply)
     tl = _enforce(tl, p)
     p.save_timeline(tl)
     _track_cost(p, c, 0.0)
@@ -316,6 +322,9 @@ def _enforce(tl, p: Project):
     tl["ending"] = (p.s.get("ending") or "hopeful").lower()
     if p.s.get("title") and tl.get("title"):
         p.s["title"] = tl["title"]
+    ids = {sc.get("id") for ch in tl.get("chapters", []) for sc in ch.get("scenes", [])}
+    if isinstance(tl.get("thumbnails"), list):
+        tl["thumbnails"] = [th for th in tl["thumbnails"] if isinstance(th, dict) and th.get("scene") in ids][:3]
     return tl
 
 
@@ -385,8 +394,15 @@ def tune_timing(job, p: Project, settings: dict, c=None, system=None, max_rounds
             t = tpl.Template(p.s["template"])
             words = int(abs(rest) / 60 * 125)
             job.set_stage("resize")
-            job.log(f"Asking Claude to {'add' if rest > 0 else 'cut'} about {words} words of narration ...")
+            job.log(f"Asking {c.name} to {'add' if rest > 0 else 'cut'} about {words} words of narration ...")
             job.live = ""
+            if c.chunked:
+                tl = _enforce(
+                    chunked.resize(job, c, system, tl, words, "add" if rest > 0 else "cut", f"{-rest:+.0f}", p.s.get("minutes")),
+                    p,
+                )
+                p.save_timeline(tl)
+                continue
             prompt = t.render(
                 "resize",
                 TIMELINE=json.dumps(tl, ensure_ascii=False),
@@ -410,15 +426,18 @@ def apply_change(job, p: Project, settings: dict, request: str):
     if not request.strip():
         raise ValueError("Type what you want to change.")
     t = tpl.Template(p.s["template"])
-    c = _claude(settings)
-    system = t.system_prompt(settings.get("channel_name"))
+    c = _writer(settings, job)
+    system = _sys(t, settings)
     job.set_stage("change")
-    job.log("Claude is applying your change ...")
-    prompt = t.render(
-        "change", TIMELINE=json.dumps(p.timeline(), ensure_ascii=False), REQUEST=request.strip(), **_vars(p, settings)
-    )
-    reply = c.ask(system, prompt, effort="high", on_text=job.text)
-    tl = _enforce(_validate_loop(job, c, system, prompt, reply), p)
+    job.log(f"{c.name} is applying your change ...")
+    if c.chunked:
+        tl = _enforce(chunked.change(job, c, system, p.timeline(), request.strip()), p)
+    else:
+        prompt = t.render(
+            "change", TIMELINE=json.dumps(p.timeline(), ensure_ascii=False), REQUEST=request.strip(), **_vars(p, settings)
+        )
+        reply = c.ask(system, prompt, effort="high", on_text=job.text)
+        tl = _enforce(_validate_loop(job, c, system, prompt, reply), p)
     if p.timeline_file.exists():
         shutil.copy2(p.timeline_file, p.dir / f"timeline.before-{int(time.time())}.json")
     p.save_timeline(tl)

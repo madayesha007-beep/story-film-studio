@@ -53,6 +53,36 @@
       </div>
     </div>
 
+    <div id="paste" class="modal hidden">
+      <div class="modal-card">
+        <div class="row">
+          <h2 style="margin: 0">Copy &amp; paste</h2>
+          <span class="pill" id="paste-n"></span><span class="spacer"></span>
+          <button class="btn small" data-chat="https://claude.ai/new">claude.ai</button>
+          <button class="btn small" data-chat="https://gemini.google.com/app">Gemini</button>
+          <button class="btn small" data-chat="https://chatgpt.com/">ChatGPT</button>
+        </div>
+        <ol class="steps-list">
+          <li id="paste-hint"></li>
+          <li>Wait until the AI has finished, then copy its <b>whole</b> answer.</li>
+          <li>Paste it below and click <b>Use this answer</b>.</li>
+        </ol>
+        <div class="row">
+          <button class="btn primary" id="paste-copy">Copy prompt</button><span class="muted" id="paste-size"></span>
+        </div>
+        <details style="margin-top: 10px">
+          <summary class="muted">Show the prompt</summary>
+          <textarea id="paste-prompt" readonly class="small"></textarea>
+        </details>
+        <label>The AI's answer</label>
+        <textarea id="paste-answer" class="small" placeholder="Paste the whole answer here"></textarea>
+        <div class="row" style="margin-top: 12px">
+          <button class="btn danger" id="paste-cancel">Cancel this step</button><span class="spacer"></span>
+          <button class="btn primary" id="paste-send">Use this answer</button>
+        </div>
+      </div>
+    </div>
+
     <div id="toast" class="toast hidden"></div>
     <script src="icons.js"></script>
     <script src="app.js"></script>

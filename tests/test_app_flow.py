@@ -79,7 +79,7 @@ def test_app_flow(tmp_path=None, monkeypatch=None):
             time.sleep(0.3)
 
     api = Api()
-    api.save_settings({"api_key": "sk-ant-test-0000000000000000", "projects_dir": str(Path.home() / "films")})
+    api.save_settings({"writer": "claude", "api_key": "sk-ant-test-0000000000000000", "projects_dir": str(Path.home() / "films")})
     b = api.bootstrap()
     assert b["ok"] and b["settings"]["api_key_set"] and not b["settings"]["api_key"], b["settings"]
     print("templates:", [t["id"] for t in b["templates"]], "voice_ready:", b["voice_ready"])

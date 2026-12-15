@@ -12,7 +12,12 @@ Created by KHANOO — AI Video Creation Tutorials.
 2. Run it. If Windows SmartScreen shows "Windows protected your PC", click **More info → Run anyway** (the installer is not code-signed).
 3. Start **Story Film Studio** from the desktop shortcut.
 4. First start: click **Download voices** (about 350 MB, one time).
-5. **Settings → Claude API key**: paste a key from console.anthropic.com (API Keys) and click **Save & test**.
+5. **Settings → AI writer**: choose how the story gets written (all three work with every template):
+   - **Free · Copy & paste** (default): no key. Each writing step shows a prompt; paste it into claude.ai, Gemini or
+     ChatGPT (free accounts work) and paste the answer back. About 8-12 pastes per film.
+   - **Free · Gemini key**: get a free key at aistudio.google.com/apikey, paste it, click **Save & test**. Fully
+     automatic, with Google's free daily limits.
+   - **Paid · Claude API**: a key from console.anthropic.com. Best quality, roughly $1-3 per film.
 
 Laptop guide: 4+ cores and 8 GB RAM work (an 11-minute film: preview about 8-12 min, final 1080p about 20-35 min).
 Close Chrome while the final video renders.
@@ -23,8 +28,8 @@ Films → choose a template → 1 Idea → 2 Color → 3 Length/ending/language 
 7 Render (preview, then final) → 8 Publish (thumbnails, title, description, tags, upload sheet).
 At steps 6-8 you can type any change ("make the hospital scene rainy", "rename Jake to Mike") and render again.
 
-Claude (the AI that writes) is paid per use on your Anthropic account: roughly $1-3 per film with Claude Opus 5.5,
-about half with Claude Sonnet 5.5 (Settings → Model). Voice, animation, music and sound run free on your computer.
+Voice, animation, music, sound effects, thumbnails and rendering always run free on your computer. Only the paid
+Claude writer costs money; the two free writers plan the film chapter by chapter so every answer stays short.
 
 ## Templates
 
