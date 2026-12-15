@@ -108,11 +108,6 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           & $iscc "/DMyAppVersion=$env:APP_VERSION" packaging\installer.iss
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: StoryFilmStudio-Setup
-          path: packaging/Output/*.exe
-
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
