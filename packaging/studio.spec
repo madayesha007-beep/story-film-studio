@@ -7,7 +7,7 @@ ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 datas, binaries, hidden = [], [], []
 for pkg in ("kokoro_onnx", "espeakng_loader", "phonemizer", "language_tags", "segments", "csvw",
             "onnxruntime", "soundfile", "webview", "docx", "anthropic", "pythonnet", "clr_loader",
-            "proxy_tools", "bottle"):
+            "proxy_tools", "bottle", "truststore", "certifi"):
     try:
         d, b, h = collect_all(pkg)
         datas += d; binaries += b; hidden += h

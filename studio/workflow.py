@@ -16,7 +16,7 @@ from engine import pipeline
 from engine import timeline as tlmod
 from engine.common import FilmError, fmt_time, parse_colors
 
-from . import chunked
+from . import chunked, voice
 from . import templates as tpl
 from .llm import LLMError, extract_json, make_writer
 
@@ -292,6 +292,7 @@ def _validate_loop(job, c, system: str, prompt: str, first_reply: str, tries=3):
 
 def make_film_plan(job, p: Project, settings: dict):
     """Script -> validated timeline.json -> voiced, timed plan within 10 s of the target."""
+    voice.ensure(job)  # first, so a missing voice never stops a plan halfway
     t = tpl.Template(p.s["template"])
     c = _writer(settings, job)
     system = _sys(t, settings)
@@ -364,6 +365,7 @@ def _voice_seconds(plan):
 
 def tune_timing(job, p: Project, settings: dict, c=None, system=None, max_rounds=4):
     """Voice the plan and pull the length to the target: pauses, then narrator speed, then Claude resizes."""
+    voice.ensure(job)
     tl = p.timeline()
     target = float(p.s.get("minutes", 12)) * 60
     tol = 10.0 if target >= 180 else max(3.0, target * 0.05)
@@ -451,6 +453,7 @@ def apply_change(job, p: Project, settings: dict, request: str):
 # ------------------------------------------------------------------ rendering
 def render(job, p: Project, settings: dict, mode: str):
     """mode: preview | final | vertical | vertical_preview"""
+    voice.ensure(job)
     tl = _enforce(p.timeline(), p)  # color / language chosen later still apply
     p.save_timeline(tl)
     full = mode in ("final", "vertical")

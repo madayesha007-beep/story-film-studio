@@ -34,6 +34,9 @@ def run(argv) -> int:
     from studio.paths import RES
 
     log(f"ffmpeg: {ffmpeg_bin()}")
+    from studio.paths import setup_tls
+
+    log(f"tls: {setup_tls()}")
     import os
 
     if os.name == "nt":  # the window component must be bundled too

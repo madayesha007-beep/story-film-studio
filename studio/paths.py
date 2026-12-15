@@ -37,8 +37,28 @@ def default_projects_dir() -> Path:
     return (docs if docs.exists() else Path.home()) / "Story Films"
 
 
+def setup_tls():
+    """Verify HTTPS with the operating system's own certificate store (Windows CryptoAPI): it fetches missing
+    root certificates on demand and trusts certificates that antivirus web-shields install. Falls back to the
+    certifi bundle when truststore is unavailable."""
+    try:
+        import truststore
+
+        truststore.inject_into_ssl()
+        return "system"
+    except Exception:
+        try:
+            import certifi
+
+            os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+            return "certifi"
+        except Exception:
+            return "default"
+
+
 def setup_environment():
-    """Point the engine at the app's cache and bundled ffmpeg; make folders."""
+    """Point the engine at the app's cache and bundled ffmpeg; make folders; system TLS verification."""
+    setup_tls()
     for d in (DATA, USER_TEMPLATES, CACHE, LOGS):
         d.mkdir(parents=True, exist_ok=True)
     os.environ.setdefault("STORY_FILM_CACHE", str(CACHE))

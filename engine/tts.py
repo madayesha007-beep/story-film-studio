@@ -22,7 +22,10 @@ def _engine():
     global _kokoro
     if _kokoro is None:
         if not KOKORO_MODEL.exists() or not KOKORO_VOICES.exists():
-            raise FilmError("Kokoro voice model missing. Run: python -m engine.film setup")
+            raise FilmError(
+                "The offline voices are not installed yet. In the app: close and reopen it, then click Download voices. "
+                "From the command line: python -m engine.film setup"
+            )
         from kokoro_onnx import Kokoro
 
         _kokoro = Kokoro(str(KOKORO_MODEL), str(KOKORO_VOICES))

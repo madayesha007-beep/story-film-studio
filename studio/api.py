@@ -9,9 +9,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from engine.common import KOKORO_MODEL, KOKORO_URL, KOKORO_VOICES, FilmError, parse_colors
+from engine.common import parse_colors
 
-from . import APP_NAME, __version__, updater
+from . import APP_NAME, __version__, updater, voice
 from . import settings as cfg
 from . import templates as tpl
 from . import workflow as wf
@@ -59,7 +59,7 @@ class Api:
             settings=cfg.public(self._settings),
             templates=tpl.list_all(),
             projects=wf.list_projects(self._projects_dir()),
-            voice_ready=KOKORO_MODEL.exists() and KOKORO_VOICES.exists(),
+            voice_ready=voice.ready(),
             busy=self._jobs.busy(),
         )
 
@@ -148,30 +148,7 @@ class Api:
     # ---------------------------------------------------------- first-run voice model
     def install_voice(self):
         def run(job):
-            import urllib.request
-
-            KOKORO_MODEL.parent.mkdir(parents=True, exist_ok=True)
-            files = [p for p in (KOKORO_MODEL, KOKORO_VOICES) if not (p.exists() and p.stat().st_size > 1_000_000)]
-            for i, path in enumerate(files):
-                job.set_stage(f"download {path.name}")
-                job.log(f"Downloading {path.name} ...")
-                tmp = path.with_suffix(".part")
-                req = urllib.request.Request(KOKORO_URL + path.name, headers={"User-Agent": "StoryFilmStudio"})
-                with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
-                    total = int(r.headers.get("Content-Length") or 0)
-                    got = 0
-                    while True:
-                        if job.cancel.is_set():
-                            raise FilmError("cancelled")
-                        chunk = r.read(1 << 20)
-                        if not chunk:
-                            break
-                        f.write(chunk)
-                        got += len(chunk)
-                        if total:
-                            job.progress = (i + got / total) / len(files)
-                tmp.replace(path)
-            job.log("Voice model ready.")
+            voice.ensure(job)
             return {"ready": True}
 
         return self._start("install_voice", None, run)
