@@ -38,18 +38,9 @@ your own templates are never touched by updates.
 The app checks this repository's latest release when it starts and offers **Install update**. Films, templates and
 settings are kept. (The repository must be public for the app to see releases without signing in.)
 
-To publish a new version: push a tag, e.g.
-
-```bash
-git tag v1.0.1
-```
-
-```bash
-git push origin v1.0.1
-```
-
-GitHub Actions builds the installer on Windows, self-tests it (voice + a short render), and attaches
-`StoryFilmStudio-Setup-1.0.1.exe` to a new release. Every installed app then offers the update.
+To publish a new version: raise `__version__` in `studio/__init__.py` (for example to `1.0.1`) and push to `main`.
+GitHub Actions runs the checks, builds the installer on Windows, self-tests it (voice + a short render), and
+publishes release `v1.0.1` with `StoryFilmStudio-Setup-1.0.1.exe`. Every installed app then offers the update.
 
 ## For developers
 
