@@ -1,4 +1,5 @@
 """Where things live, for both the frozen Windows app and a source checkout."""
+
 from __future__ import annotations
 
 import os

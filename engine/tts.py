@@ -1,4 +1,5 @@
 """Offline neural narration with Kokoro (ONNX). Cached per (text, voice, speed, lang)."""
+
 from __future__ import annotations
 
 import hashlib
@@ -23,6 +24,7 @@ def _engine():
         if not KOKORO_MODEL.exists() or not KOKORO_VOICES.exists():
             raise FilmError("Kokoro voice model missing. Run: python -m engine.film setup")
         from kokoro_onnx import Kokoro
+
         _kokoro = Kokoro(str(KOKORO_MODEL), str(KOKORO_VOICES))
     return _kokoro
 
@@ -65,6 +67,7 @@ def synth(text: str, voice: str, speed: float, lang: str, cache_dir: Path) -> np
     x = _trim(x, sr)
     if sr != SR:
         from math import gcd
+
         g = gcd(SR, sr)
         x = resample_poly(x, SR // g, sr // g).astype(np.float32)
     n = min(len(x) // 2, int(0.008 * SR))
@@ -76,9 +79,9 @@ def synth(text: str, voice: str, speed: float, lang: str, cache_dir: Path) -> np
     if peak > 0:
         # consistent loudness between sentences (RMS of voiced frames), peak-safe
         fr = x[: len(x) // 480 * 480].reshape(-1, 480)
-        e = np.sqrt(np.mean(fr ** 2, axis=1)) if fr.size else np.array([peak])
+        e = np.sqrt(np.mean(fr**2, axis=1)) if fr.size else np.array([peak])
         voiced = e[e > 0.1 * e.max()] if e.size else e
-        rms = float(np.sqrt(np.mean(voiced ** 2))) if voiced.size else peak
+        rms = float(np.sqrt(np.mean(voiced**2))) if voiced.size else peak
         x = x * min(0.12 / max(rms, 1e-5), 0.95 / peak)
     sf.write(path, x, SR, subtype="FLOAT")
     return x

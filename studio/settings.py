@@ -1,4 +1,5 @@
 """User settings (stored in the user's own AppData folder)."""
+
 from __future__ import annotations
 
 import json
@@ -14,7 +15,7 @@ DEFAULTS = {
     "api_key": "",
     "model": "claude-opus-5-5",
     "effort": "high",
-    "workers": 0,             # 0 = automatic (3 on 8 GB machines)
+    "workers": 0,  # 0 = automatic (3 on 8 GB machines)
     "projects_dir": "",
     "auto_update": True,
     "channel_name": "KHANOO",

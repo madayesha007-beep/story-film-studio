@@ -3,23 +3,49 @@
 # sound effects a beat may trigger explicitly ("sfx": [...]); most action sounds are automatic.
 SFX = {
     # human
-    "sigh": "long tired exhale", "breath": "inhale + exhale", "sniff": "two short sniffs",
-    "sob": "shaky crying breaths", "gasp": "sharp shocked inhale", "cough": "two or three coughs (n)", "heartbeat": "lub-dub x4",
+    "sigh": "long tired exhale",
+    "breath": "inhale + exhale",
+    "sniff": "two short sniffs",
+    "sob": "shaky crying breaths",
+    "gasp": "sharp shocked inhale",
+    "cough": "two or three coughs (n)",
+    "heartbeat": "lub-dub x4",
     # objects / home
-    "phone_ring": "ringtone (use object 'ring' to also light the phone)", "phone_vibrate": "buzz",
-    "notification": "message chime", "typing": "keyboard burst (2 s)", "paper": "paper rustle",
-    "pen_write": "pen scratching", "coins": "coins dropped on a table", "cash": "banknotes counted",
-    "glass_down": "glass set on a table", "glass_break": "glass shatter", "chair_scrape": "chair dragged",
-    "door_knock": "three knocks", "clock_tick": "four ticks", "keys": "key jingle", "bag_zip": "zipper",
-    "light_switch": "switch click", "cup_down": "mug on table",
+    "phone_ring": "ringtone (use object 'ring' to also light the phone)",
+    "phone_vibrate": "buzz",
+    "notification": "message chime",
+    "typing": "keyboard burst (2 s)",
+    "paper": "paper rustle",
+    "pen_write": "pen scratching",
+    "coins": "coins dropped on a table",
+    "cash": "banknotes counted",
+    "glass_down": "glass set on a table",
+    "glass_break": "glass shatter",
+    "chair_scrape": "chair dragged",
+    "door_knock": "three knocks",
+    "clock_tick": "four ticks",
+    "keys": "key jingle",
+    "bag_zip": "zipper",
+    "light_switch": "switch click",
+    "cup_down": "mug on table",
     # world
-    "thunder": "distant thunder roll", "wind_gust": "gust of wind", "car_pass": "car passing",
-    "car_horn": "distant horn", "bird": "a few chirps", "church_bell": "distant bell",
-    "train_horn": "train horn", "monitor_beep": "single monitor beep", "flatline": "monitor flatline tone",
+    "thunder": "distant thunder roll",
+    "wind_gust": "gust of wind",
+    "car_pass": "car passing",
+    "car_horn": "distant horn",
+    "bird": "a few chirps",
+    "church_bell": "distant bell",
+    "train_horn": "train horn",
+    "monitor_beep": "single monitor beep",
+    "flatline": "monitor flatline tone",
     "siren": "distant siren",
     # cinematic
-    "whoosh": "transition whoosh", "boom": "deep cinematic boom", "sub_hit": "sub-bass hit (twists)",
-    "swell": "reverse swell into a cut", "riser": "tension riser (3 s)", "shimmer": "soft magical shimmer",
+    "whoosh": "transition whoosh",
+    "boom": "deep cinematic boom",
+    "sub_hit": "sub-bass hit (twists)",
+    "swell": "reverse swell into a cut",
+    "riser": "tension riser (3 s)",
+    "shimmer": "soft magical shimmer",
 }
 
 MOODS = {
@@ -53,7 +79,11 @@ GAITS = ["slow", "normal", "fast", "run"]
 
 ACTOR_ACTIONS = ["walk", "pose", "turn", "enter", "exit", "hold", "drop", "put", "give", "knock"]
 OBJECT_ACTIONS = ["show", "hide", "drop", "ring", "vibrate", "notify"]
-SET_ACTIONS = {"door": ["open", "close", "slam"], "monitor": ["beat", "slow", "flatline", "off"],
-               "car": ["pass"], "train": ["arrive", "depart", "pass"]}
+SET_ACTIONS = {
+    "door": ["open", "close", "slam"],
+    "monitor": ["beat", "slow", "flatline", "off"],
+    "car": ["pass"],
+    "train": ["arrive", "depart", "pass"],
+}
 FX_ACTIONS = ["lightning", "shake", "flash"]
 SET_FEATURE_OF = {"door": ["house"], "monitor": ["hospital"], "car": ["street"], "train": ["station"]}

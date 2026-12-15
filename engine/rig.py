@@ -8,6 +8,7 @@ Angle conventions (character facing right, screen y points down):
   * `rot`: whole-body rotation around the hip (90 = lying on the back, head behind the facing direction).
 Facing left mirrors x.
 """
+
 from __future__ import annotations
 
 import math
@@ -87,11 +88,24 @@ def _pose(t=0, h=0, aF=(12, 5), aB=(-12, -5), lF=(8, 3), lB=(-8, -3), rot=0, osc
             name, dx, dy, bend = (list(spec) + [0, 0, 1])[:4]
             return _ik(*_target(name, t, h, lF, dx, dy), bend=bend)
         return spec
+
     fu, fl = arm(aF)
     bu, bl = arm(aB)
-    return {"t": t, "h": h, "aFu": fu, "aFl": fl, "aBu": bu, "aBl": bl,
-            "lFu": lF[0], "lFl": lF[1], "lBu": lB[0], "lBl": lB[1], "rot": rot,
-            "osc": osc, "tags": set(tags)}
+    return {
+        "t": t,
+        "h": h,
+        "aFu": fu,
+        "aFl": fl,
+        "aBu": bu,
+        "aBl": bl,
+        "lFu": lF[0],
+        "lFl": lF[1],
+        "lBu": lB[0],
+        "lBl": lB[1],
+        "rot": rot,
+        "osc": osc,
+        "tags": set(tags),
+    }
 
 
 SIT_L = ((88, 3), (82, -1))
@@ -105,7 +119,9 @@ POSES = {
     "look_up": _pose(t=-5, h=-24, aF=(10, 4), aB=(-10, -4)),
     "hold_chest": _pose(t=6, h=14, aF=("chest", 0, 0, 1), aB=(-8, -3)),
     "cry": _pose(t=16, h=30, aF=("face", 0, 2, 1), aB=("face", -4, 10, 1), lF=(4, 1), lB=(-4, -1), osc="sob", tags=("cry",)),
-    "head_hands": _pose(t=18, h=34, aF=("head_top", 6, 0, -1), aB=("head_top", -8, 4, -1), lF=(5, 2), lB=(-5, -2), osc="sob", tags=("cry",)),
+    "head_hands": _pose(
+        t=18, h=34, aF=("head_top", 6, 0, -1), aB=("head_top", -8, 4, -1), lF=(5, 2), lB=(-5, -2), osc="sob", tags=("cry",)
+    ),
     "phone": _pose(t=2, h=6, aF=("ear", 0, 0, -1), aB=(-10, -4)),
     "read": _pose(t=6, h=22, aF=("forward", -6, 6, 1), aB=("forward", -14, 12, 1)),
     "reach": _pose(t=8, h=-4, aF=(88, 90), aB=(-14, -6), lF=(12, 4), lB=(-14, -6)),
@@ -123,23 +139,42 @@ POSES = {
     # sitting on a seat (chair, bench, bed edge, ledge)
     "sit": _pose(t=4, h=4, aF=("lap", 0, 0, 1), aB=("lap", -6, 4, 1), lF=SIT_L[0], lB=SIT_L[1], tags=("sit",)),
     "sit_sad": _pose(t=24, h=26, aF=("knee", -8, -6, 1), aB=("knee", -16, 0, 1), lF=SIT_L[0], lB=SIT_L[1], tags=("sit",)),
-    "sit_cry": _pose(t=30, h=30, aF=("face", 0, 2, 1), aB=("face", -4, 10, 1), lF=SIT_L[0], lB=SIT_L[1], osc="sob", tags=("sit", "cry")),
-    "sit_head_hands": _pose(t=34, h=38, aF=("head_top", 4, 0, -1), aB=("head_top", -8, 4, -1), lF=SIT_L[0], lB=SIT_L[1], osc="sob", tags=("sit", "cry")),
+    "sit_cry": _pose(
+        t=30, h=30, aF=("face", 0, 2, 1), aB=("face", -4, 10, 1), lF=SIT_L[0], lB=SIT_L[1], osc="sob", tags=("sit", "cry")
+    ),
+    "sit_head_hands": _pose(
+        t=34,
+        h=38,
+        aF=("head_top", 4, 0, -1),
+        aB=("head_top", -8, 4, -1),
+        lF=SIT_L[0],
+        lB=SIT_L[1],
+        osc="sob",
+        tags=("sit", "cry"),
+    ),
     "sit_phone": _pose(t=6, h=8, aF=("ear", 0, 0, -1), aB=("lap", -6, 4, 1), lF=SIT_L[0], lB=SIT_L[1], tags=("sit",)),
     "sit_read": _pose(t=10, h=24, aF=("forward", -8, 10, 1), aB=("forward", -16, 16, 1), lF=SIT_L[0], lB=SIT_L[1], tags=("sit",)),
     "sit_type": _pose(t=8, h=12, aF=(40, 92), aB=(34, 88), lF=SIT_L[0], lB=SIT_L[1], osc="type", tags=("sit", "type")),
     "sit_look_up": _pose(t=-4, h=-22, aF=("lap", 0, 0, 1), aB=("lap", -6, 4, 1), lF=SIT_L[0], lB=SIT_L[1], tags=("sit",)),
     # floor
     "sit_floor": _pose(t=12, h=14, aF=("knee", 0, 0, 1), aB=("knee", -8, 6, 1), lF=FLOOR_L[0], lB=FLOOR_L[1], tags=("floor",)),
-    "sit_floor_sad": _pose(t=34, h=42, aF=("knee", -4, -2, 1), aB=("knee", -10, 4, 1), lF=FLOOR_L[0], lB=FLOOR_L[1], osc="sob", tags=("floor", "cry")),
+    "sit_floor_sad": _pose(
+        t=34, h=42, aF=("knee", -4, -2, 1), aB=("knee", -10, 4, 1), lF=FLOOR_L[0], lB=FLOOR_L[1], osc="sob", tags=("floor", "cry")
+    ),
     "kneel": _pose(t=6, h=16, aF=(6, 2), aB=(-6, -2), lF=KNEEL_L[0], lB=KNEEL_L[1], tags=("kneel",)),
-    "kneel_cry": _pose(t=30, h=30, aF=("face", 0, 2, 1), aB=("face", -4, 10, 1), lF=KNEEL_L[0], lB=KNEEL_L[1], osc="sob", tags=("kneel", "cry")),
+    "kneel_cry": _pose(
+        t=30, h=30, aF=("face", 0, 2, 1), aB=("face", -4, 10, 1), lF=KNEEL_L[0], lB=KNEEL_L[1], osc="sob", tags=("kneel", "cry")
+    ),
     "kneel_reach": _pose(t=12, h=-6, aF=(80, 84), aB=(-6, -2), lF=KNEEL_L[0], lB=KNEEL_L[1], tags=("kneel",)),
-    "kneel_pray": _pose(t=6, h=22, aF=("chest", 10, -6, 1), aB=("chest", 6, -4, 1), lF=KNEEL_L[0], lB=KNEEL_L[1], tags=("kneel",)),
+    "kneel_pray": _pose(
+        t=6, h=22, aF=("chest", 10, -6, 1), aB=("chest", 6, -4, 1), lF=KNEEL_L[0], lB=KNEEL_L[1], tags=("kneel",)
+    ),
     "kneel_one": _pose(t=0, h=-8, aF=(70, 84), aB=(-8, -3), lF=(90, 2), lB=(4, -88), tags=("kneel",)),
     # lying (on the floor, a bed...)
     "lie": _pose(t=0, h=0, aF=(6, 3), aB=(-6, -3), lF=(3, 1), lB=(-3, -1), rot=90, tags=("lie",)),
-    "lie_curl": _pose(t=0, h=6, aF=("face", 0, 2, 1), aB=("face", -4, 10, 1), lF=(70, -70), lB=(60, -78), rot=90, osc="sob", tags=("lie", "cry")),
+    "lie_curl": _pose(
+        t=0, h=6, aF=("face", 0, 2, 1), aB=("face", -4, 10, 1), lF=(70, -70), lB=(60, -78), rot=90, osc="sob", tags=("lie", "cry")
+    ),
 }
 
 POSE_NAMES = sorted(POSES)
@@ -173,8 +208,16 @@ def gait_legs(phase, amp, run=False):
     lBl = lBu - bend * max(0.0, -c)
     arm = amp * (0.95 if run else 0.8)
     fore = 70.0 if run else 14.0
-    return {"lFu": lFu, "lFl": lFl, "lBu": lBu, "lBl": lBl,
-            "aFu": -arm * s, "aFl": -arm * s + fore, "aBu": arm * s, "aBl": arm * s + fore}
+    return {
+        "lFu": lFu,
+        "lFl": lFl,
+        "lBu": lBu,
+        "lBl": lBl,
+        "aFu": -arm * s,
+        "aFl": -arm * s + fore,
+        "aBu": arm * s,
+        "aBl": arm * s + fore,
+    }
 
 
 def skeleton(pose, facing=1.0, scale=1.0, rot_extra=0.0):
@@ -200,7 +243,7 @@ def skeleton(pose, facing=1.0, scale=1.0, rot_extra=0.0):
 def ground_offset(pts, scale):
     """How far below the hip the lowest body point reaches (incl. line radius / head)."""
     low = -1e9
-    for k, (x, y) in pts.items():
+    for k, (_x, y) in pts.items():
         if k.startswith("ha") or k == "sh":
             continue
         r = HEAD_R * scale if k == "head" else LW * 0.5 * scale

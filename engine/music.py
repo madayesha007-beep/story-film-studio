@@ -1,4 +1,5 @@
 """Original procedural score: one mood per chapter, cross-faded, with cuts/swells at reveals."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -25,7 +26,7 @@ def piano(m, vel, dur, rng):
         fk = k * f * np.sqrt(1 + B * k * k)
         if fk > 9000:
             break
-        amp = (1.0 / k ** 1.15) * (0.6 + 0.4 * vel)
+        amp = (1.0 / k**1.15) * (0.6 + 0.4 * vel)
         tau = (1.6 + 2.2 * (60 / max(f, 60)) ** 0.3) / (1 + 0.55 * (k - 1))
         x += amp * np.sin(2 * np.pi * fk * t + rng.uniform(0, 6)) * np.exp(-t / tau)
         x += 0.5 * amp * np.sin(2 * np.pi * fk * 1.0012 * t) * np.exp(-t / tau)
@@ -111,8 +112,8 @@ def section(mood, dur, seed):
             return
         x = x[: n - a]
         th = (pan + 1) * np.pi / 4
-        out[a:a + len(x), 0] += x * np.cos(th) * 1.414
-        out[a:a + len(x), 1] += x * np.sin(th) * 1.414
+        out[a : a + len(x), 0] += x * np.cos(th) * 1.414
+        out[a : a + len(x), 1] += x * np.sin(th) * 1.414
 
     for b in range(nbars):
         t0 = b * bar
@@ -123,8 +124,20 @@ def section(mood, dur, seed):
         if spec.get("pad"):
             add(pad([m + 12 for m in ch], bar + 0.2, rng, level=0.05 * spec["pad"] * cres), t0, -0.3)
         if spec.get("strings"):
-            add(pad([ch[0] + 12, ch[1] + 24, ch[2] + 24], bar + 0.3, rng, bright=2600, vib=1.0, attack=0.9, release=1.5,
-                    level=0.045 * spec["strings"] * cres), t0, 0.35)
+            add(
+                pad(
+                    [ch[0] + 12, ch[1] + 24, ch[2] + 24],
+                    bar + 0.3,
+                    rng,
+                    bright=2600,
+                    vib=1.0,
+                    attack=0.9,
+                    release=1.5,
+                    level=0.045 * spec["strings"] * cres,
+                ),
+                t0,
+                0.35,
+            )
         if spec.get("drone"):
             add(pad([33, 40, 45], bar + 0.5, rng, bright=500, attack=2.0, release=2.5, level=0.07), t0, 0.0)
         if spec.get("bass"):
@@ -195,7 +208,7 @@ def render(plan, total_samples):
             env[L:] = 0
         a0 = int(start * SR)
         seg = (x * env[:, None])[: max(0, total_samples - a0)]
-        out[a0:a0 + len(seg)] += seg
+        out[a0 : a0 + len(seg)] += seg
     # cuts and swells at reveals
     g = np.ones(total_samples, np.float32)
     for mk in plan.get("music_marks", []):
@@ -204,7 +217,9 @@ def render(plan, total_samples):
             f0, hold, f1 = int(0.12 * SR), int(1.6 * SR), int(2.2 * SR)
             seg = np.concatenate([np.linspace(1, 0, f0), np.zeros(hold), np.linspace(0, 1, f1) ** 2])
         else:
-            seg = np.concatenate([np.linspace(1, 1.6, int(1.5 * SR)), np.ones(int(2 * SR)) * 1.6, np.linspace(1.6, 1, int(1.5 * SR))])
+            seg = np.concatenate(
+                [np.linspace(1, 1.6, int(1.5 * SR)), np.ones(int(2 * SR)) * 1.6, np.linspace(1.6, 1, int(1.5 * SR))]
+            )
         b = min(total_samples, a + len(seg))
         if b > a:
             g[a:b] *= seg[: b - a].astype(np.float32)

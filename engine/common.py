@@ -1,4 +1,5 @@
 """Shared constants, paths, easing, color parsing and font loading."""
+
 from __future__ import annotations
 
 import math
@@ -20,12 +21,12 @@ KOKORO_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/mode
 
 # World (design) space: every set is laid out on a 1920x1080 stage.
 WORLD_W, WORLD_H = 1920, 1080
-GROUND = 880          # floor line y
-SEAT_TOP = 84         # height of every chair/bench/bed-edge seat above GROUND
+GROUND = 880  # floor line y
+SEAT_TOP = 84  # height of every chair/bench/bed-edge seat above GROUND
 FPS = 30
-SR = 48000            # audio sample rate
+SR = 48000  # audio sample rate
 
-BG = (10, 10, 12)     # near-black background
+BG = (10, 10, 12)  # near-black background
 
 
 def ffmpeg_bin(name: str = "ffmpeg") -> str:
@@ -46,7 +47,8 @@ def proc_kwargs() -> dict:
 def total_ram_gb() -> float:
     try:
         import psutil
-        return psutil.virtual_memory().total / 2 ** 30
+
+        return psutil.virtual_memory().total / 2**30
     except Exception:
         return 16.0
 
@@ -91,23 +93,58 @@ def ease_out(u):
 
 def ease_in(u):
     u = clamp(u)
-    return u ** 3
+    return u**3
 
 
 # ---------------------------------------------------------------- colors
 _EXTRA_COLORS = {
-    "rosegold": "#B76E79", "neongreen": "#39FF14", "neonblue": "#1F51FF", "neonpink": "#FF10F0",
-    "babypink": "#F4C2C2", "babyblue": "#89CFF0", "skyblue": "#87CEEB", "emerald": "#50C878",
-    "mint": "#98FF98", "mintgreen": "#98FF98", "peach": "#FFB07C", "copper": "#B87333",
-    "bronze": "#CD7F32", "ruby": "#E0115F", "sapphire": "#0F52BA", "amber": "#FFBF00",
-    "lilac": "#C8A2C8", "mauve": "#E0B0FF", "rose": "#FF66A6", "cherry": "#DE3163",
-    "electricblue": "#7DF9FF", "royalblue": "#4169E1", "lime": "#32CD32", "aqua": "#00FFFF",
-    "magenta": "#FF00FF", "cyan": "#00FFFF", "golden": "#FFD700", "gold": "#FFD700",
-    "yellow": "#FFE135", "purple": "#A64DFF", "violet": "#9B5CFF", "blue": "#2E7BFF",
-    "green": "#2EE65C", "orange": "#FF8C1A", "pink": "#FF5FB4", "teal": "#14C8B4",
-    "turquoise": "#30D5C8", "lavender": "#B57EDC", "coral": "#FF7F50", "white": "#FFFFFF",
-    "silver": "#C0C0C0", "maroon": "#B03060", "navy": "#3A5BD9", "indigo": "#6F42FF",
-    "crimson": "#DC143C", "scarlet": "#FF2400", "red": "#FF2A2A",
+    "rosegold": "#B76E79",
+    "neongreen": "#39FF14",
+    "neonblue": "#1F51FF",
+    "neonpink": "#FF10F0",
+    "babypink": "#F4C2C2",
+    "babyblue": "#89CFF0",
+    "skyblue": "#87CEEB",
+    "emerald": "#50C878",
+    "mint": "#98FF98",
+    "mintgreen": "#98FF98",
+    "peach": "#FFB07C",
+    "copper": "#B87333",
+    "bronze": "#CD7F32",
+    "ruby": "#E0115F",
+    "sapphire": "#0F52BA",
+    "amber": "#FFBF00",
+    "lilac": "#C8A2C8",
+    "mauve": "#E0B0FF",
+    "rose": "#FF66A6",
+    "cherry": "#DE3163",
+    "electricblue": "#7DF9FF",
+    "royalblue": "#4169E1",
+    "lime": "#32CD32",
+    "aqua": "#00FFFF",
+    "magenta": "#FF00FF",
+    "cyan": "#00FFFF",
+    "golden": "#FFD700",
+    "gold": "#FFD700",
+    "yellow": "#FFE135",
+    "purple": "#A64DFF",
+    "violet": "#9B5CFF",
+    "blue": "#2E7BFF",
+    "green": "#2EE65C",
+    "orange": "#FF8C1A",
+    "pink": "#FF5FB4",
+    "teal": "#14C8B4",
+    "turquoise": "#30D5C8",
+    "lavender": "#B57EDC",
+    "coral": "#FF7F50",
+    "white": "#FFFFFF",
+    "silver": "#C0C0C0",
+    "maroon": "#B03060",
+    "navy": "#3A5BD9",
+    "indigo": "#6F42FF",
+    "crimson": "#DC143C",
+    "scarlet": "#FF2400",
+    "red": "#FF2A2A",
 }
 
 
@@ -144,12 +181,19 @@ def luminance(rgb) -> float:
 
 # ---------------------------------------------------------------- fonts
 FONT_FILES = {
-    "latin": {"title": "Anton-Regular.ttf", "caption": "Poppins-SemiBold.ttf",
-              "bold": "Poppins-Bold.ttf", "line": "Poppins-MediumItalic.ttf"},
-    "hi": {"title": "Hind-Bold.ttf", "caption": "Hind-SemiBold.ttf",
-           "bold": "Hind-Bold.ttf", "line": "Hind-SemiBold.ttf"},
-    "ur": {"title": "Gulzar-Regular.ttf", "caption": "Gulzar-Regular.ttf",
-           "bold": "Gulzar-Regular.ttf", "line": "Gulzar-Regular.ttf"},
+    "latin": {
+        "title": "Anton-Regular.ttf",
+        "caption": "Poppins-SemiBold.ttf",
+        "bold": "Poppins-Bold.ttf",
+        "line": "Poppins-MediumItalic.ttf",
+    },
+    "hi": {"title": "Hind-Bold.ttf", "caption": "Hind-SemiBold.ttf", "bold": "Hind-Bold.ttf", "line": "Hind-SemiBold.ttf"},
+    "ur": {
+        "title": "Gulzar-Regular.ttf",
+        "caption": "Gulzar-Regular.ttf",
+        "bold": "Gulzar-Regular.ttf",
+        "line": "Gulzar-Regular.ttf",
+    },
 }
 
 

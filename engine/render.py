@@ -2,15 +2,14 @@
 
 Every frame is a pure function of (plan, t), so chunks render independently in worker
 processes and are joined with ffmpeg's concat demuxer without re-encoding."""
+
 from __future__ import annotations
 
 import json
 import math
 import os
 import subprocess
-import sys
 import time
-from functools import lru_cache
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -18,12 +17,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from . import draw, rig, weather
-from .common import BG, FPS, GROUND, FilmError, clamp, default_workers, ease_io, ffmpeg_bin, font, luminance, proc_kwargs
-from .scene import SceneRT, TRAIN_LEN
+from .common import BG, FPS, GROUND, FilmError, clamp, default_workers, ease_io, ffmpeg_bin, font, proc_kwargs
+from .scene import TRAIN_LEN, SceneRT
 from .sets import SETS, prerender
 
-FADE = 0.42        # fade to/from black around cards
-XFADE = 0.7        # scene-to-scene crossfade
+FADE = 0.42  # fade to/from black around cards
+XFADE = 0.7  # scene-to-scene crossfade
 MAX_ZOOM = 1.26
 
 
@@ -34,7 +33,7 @@ class Renderer:
         self.base = W / 960.0 if vertical else W / 1920.0
         self.color = tuple(plan["color"])
         c2 = plan.get("color2")
-        self.ink = (self.color, tuple(c2)) if c2 else self.color   # glow / heart items / key words
+        self.ink = (self.color, tuple(c2)) if c2 else self.color  # glow / heart items / key words
         self.lang = plan["language"]
         self.segs = plan["segments"]
         self.starts = [s["t0"] for s in self.segs]
@@ -54,6 +53,7 @@ class Renderer:
 
     def seg_at(self, t):
         import bisect
+
         i = max(0, bisect.bisect_right(self.starts, t) - 1)
         return i, self.segs[i]
 
@@ -129,11 +129,16 @@ class Renderer:
         r = round(self.base * MAX_ZOOM, 4)
         bg = prerender(sc["set"], sc["light"], self.orientation, r)
         from .sets import REGIONS
+
         rx0, ry0 = REGIONS[self.orientation][:2]
         a = r / cam.s
-        img = bg.transform((self.W, self.H), Image.AFFINE,
-                           (a, 0, (-cam.ox / cam.s - rx0) * r, 0, a, (-cam.oy / cam.s - ry0) * r),
-                           resample=Image.BILINEAR, fillcolor=BG)
+        img = bg.transform(
+            (self.W, self.H),
+            Image.AFFINE,
+            (a, 0, (-cam.ox / cam.s - rx0) * r, 0, a, (-cam.oy / cam.s - ry0) * r),
+            resample=Image.BILINEAR,
+            fillcolor=BG,
+        )
         sd = SETS[sc["set"]]
         self.features(img, rt, sc, cam, t, sd)
         progress = clamp((t - seg["t0"]) / max(1e-3, seg["t1"] - seg["t0"]))
@@ -155,12 +160,15 @@ class Renderer:
 
     def features(self, img, rt, sc, cam, t, sd):
         d = ImageDraw.Draw(img)
-        lw = max(1, int(cam.l(4)))
+        max(1, int(cam.l(4)))
         if "clock" in sd.features:
             cx, cy, R = sd.features["clock"]
             sec = math.floor(t)
-            for ang, ln, w in ((sec / 60 * 2 * math.pi, R * 0.8, 3), (t / 3600 * 2 * math.pi + 1.9, R * 0.55, 6),
-                               (t / 43200 * 2 * math.pi + 4.1, R * 0.4, 7)):
+            for ang, ln, w in (
+                (sec / 60 * 2 * math.pi, R * 0.8, 3),
+                (t / 3600 * 2 * math.pi + 1.9, R * 0.55, 6),
+                (t / 43200 * 2 * math.pi + 4.1, R * 0.4, 7),
+            ):
                 x1, y1 = cx + math.sin(ang) * ln, cy - math.cos(ang) * ln
                 d.line([cam.p(cx, cy), cam.p(x1, y1)], fill=(120, 124, 132), width=max(1, int(cam.l(w))))
         if "monitor" in sd.features:
@@ -176,7 +184,7 @@ class Renderer:
                     wy = (y0 + y1) / 2 + 12 - v * (y1 - y0) * 0.38
                     pts.append(cam.p(wx, wy))
                 d.line(pts, fill=(200, 236, 236), width=max(1, int(cam.l(3.2))), joint="curve")
-                big = (st[0] == "flatline")
+                big = st[0] == "flatline"
                 txt = "0" if big else str(int(st[1]))
                 f = font("en", "bold", max(8, int(cam.l(30))))
                 d.text(cam.p(x1 - 16, y0 + 10), txt, font=f, fill=(200, 236, 236), anchor="ra")
@@ -195,9 +203,16 @@ class Renderer:
             x, dirn = car
             yb = sd.features.get("road", GROUND - 66)
             s = 0.62
-            body = [(x - 150 * s, yb - 26 * s), (x + 150 * s, yb - 26 * s), (x + 150 * s, yb - 70 * s),
-                    (x + 70 * s, yb - 72 * s), (x + 30 * s, yb - 118 * s), (x - 80 * s, yb - 118 * s), (x - 130 * s, yb - 72 * s),
-                    (x - 150 * s, yb - 70 * s)]
+            body = [
+                (x - 150 * s, yb - 26 * s),
+                (x + 150 * s, yb - 26 * s),
+                (x + 150 * s, yb - 70 * s),
+                (x + 70 * s, yb - 72 * s),
+                (x + 30 * s, yb - 118 * s),
+                (x - 80 * s, yb - 118 * s),
+                (x - 130 * s, yb - 72 * s),
+                (x - 150 * s, yb - 70 * s),
+            ]
             if dirn == "left":
                 body = [(2 * x - px_, py) for px_, py in body]
             d.polygon([cam.p(*p) for p in body], fill=(30, 30, 34))
@@ -208,8 +223,11 @@ class Renderer:
             hx = x + (150 if dirn == "right" else -150) * s
             hl = Image.new("L", img.size, 0)
             hd = ImageDraw.Draw(hl)
-            beam = [cam.p(hx, yb - 60 * s), cam.p(hx + (560 if dirn == "right" else -560), yb - 120),
-                    cam.p(hx + (560 if dirn == "right" else -560), yb + 40)]
+            beam = [
+                cam.p(hx, yb - 60 * s),
+                cam.p(hx + (560 if dirn == "right" else -560), yb - 120),
+                cam.p(hx + (560 if dirn == "right" else -560), yb + 40),
+            ]
             hd.polygon(beam, fill=70)
             hl = hl.filter(ImageFilter.GaussianBlur(cam.l(18)))
             img.paste((255, 236, 200), (0, 0), hl)
@@ -226,7 +244,7 @@ class Renderer:
             d.rectangle([cam.p(tf, bot - 30), cam.p(x_end, bot - 18)], fill=(60, 62, 70))
 
     def objects(self, img, rt, sc, cam, t):
-        for oid, o in sc["objects"].items():
+        for _oid, o in sc["objects"].items():
             vis, x, y, lit, shake = rt.object_state(o, t)
             draw.draw_item(img, cam, o["type"], x, y, self.ink, opacity=vis, lit=lit, shake=shake, t=t)
         for dr in sc["drops"]:
@@ -247,7 +265,7 @@ class Renderer:
             pts, fs, surf = rt.actor_pts(aid, t)
             geo.append((aid, a, op, pts, fs, surf))
         g = rt.glow(t)
-        for aid, a, op, pts, fs, surf in geo:
+        for _aid, a, op, pts, fs, surf in geo:
             if a["protagonist"]:
                 br = 1 + 0.06 * math.sin(2 * math.pi * t / 3.6 + a["phase"])
                 draw.glow(img, pts, cam, a["scale"], rt.markers(a, t), fs, surf, self.ink, g * br, op)
@@ -258,11 +276,10 @@ class Renderer:
             item = rt.holding(a, t)
             if item and not any(tr[0] <= t <= tr[1] and tr[3] == aid for tr in sc["transfers"]):
                 hx, hy = pts["haF"]
-                lit = 0.0
                 draw.draw_item(img, cam, item, hx + 6 * fs, hy, self.ink, opacity=op, held=True, t=t, fsign=fs)
 
     def lines(self, img, rt, sc, cam, t):
-        for (t0, t1, aid, text) in sc["lines"]:
+        for t0, t1, aid, text in sc["lines"]:
             if not (t0 <= t <= t1):
                 continue
             a = sc["actors"][aid]
@@ -280,8 +297,17 @@ class Renderer:
             for li, ln in enumerate(lines):
                 wdt = f.getlength(ln)
                 cx = clamp(hx, wdt / 2 + self.W * 0.03, self.W - wdt / 2 - self.W * 0.03)
-                draw.draw_text_center(img, ln, f, cx, y + li * size * 1.15, fill=(255, 255, 255), stroke=max(2, size // 14),
-                                      stroke_fill=(8, 8, 10), opacity=op)
+                draw.draw_text_center(
+                    img,
+                    ln,
+                    f,
+                    cx,
+                    y + li * size * 1.15,
+                    fill=(255, 255, 255),
+                    stroke=max(2, size // 14),
+                    stroke_fill=(8, 8, 10),
+                    opacity=op,
+                )
 
     # ------------------------------------------------------------ cards
     def card_img(self, seg, t):
@@ -318,8 +344,9 @@ class Renderer:
             yy = bottom + self.px(0.03)
             if lw > 1 and op > 0:
                 hgt = max(2, self.px(0.004))
-                draw.paste_color(img, Image.new("L", (int(2 * lw), hgt), 255), int(W / 2 - lw), int(yy), self.ink, op,
-                                 horizontal=True)
+                draw.paste_color(
+                    img, Image.new("L", (int(2 * lw), hgt), 255), int(W / 2 - lw), int(yy), self.ink, op, horizontal=True
+                )
         elif typ == "question":
             self.question(img, seg, t, op)
         elif typ == "end":
@@ -334,7 +361,9 @@ class Renderer:
             if self.plan.get("safety_card"):
                 f3 = font("en", "caption", self.px(0.024))
                 y += self.px(0.08)
-                for ln in draw.wrap("If you're struggling, please reach out to someone you trust or a local helpline.", f3, W * 0.88, 3):
+                for ln in draw.wrap(
+                    "If you're struggling, please reach out to someone you trust or a local helpline.", f3, W * 0.88, 3
+                ):
                     draw.draw_text_center(img, ln, f3, W / 2, y, fill=(170, 170, 170), opacity=op)
                     y += f3.size * 1.3
         return img
@@ -376,7 +405,7 @@ class Renderer:
             for wi, (w, col) in enumerate(ln):
                 parts.append((w + (" " if wi < len(ln) - 1 else ""), col))
             boxes = draw.draw_rich_line(img, parts, f, self.W / 2, y0 + li * lh, opacity=op)
-            for (txt, col, bb) in boxes:
+            for _txt, col, bb in boxes:
                 if col == self.ink and bb:
                     self.key_boxes.append(bb)
 
@@ -407,8 +436,17 @@ class Renderer:
         base = self.H * (0.935 if not self.vertical else 0.84)
         y = base - lh * len(c["lines"])
         for li, ln in enumerate(c["lines"]):
-            draw.draw_text_center(img, ln, f, self.W / 2, y + li * lh, fill=(255, 255, 255), stroke=max(2, size // 13),
-                                  stroke_fill=(6, 6, 8), opacity=op)
+            draw.draw_text_center(
+                img,
+                ln,
+                f,
+                self.W / 2,
+                y + li * lh,
+                fill=(255, 255, 255),
+                stroke=max(2, size // 13),
+                stroke_fill=(6, 6, 8),
+                opacity=op,
+            )
 
 
 # ---------------------------------------------------------------- encoding
@@ -425,9 +463,35 @@ def _init_worker(plan_path, W, H, vertical):
 def _render_chunk(args):
     f0, f1, out_path, crf, preset = args
     W, H = _R.W, _R.H
-    cmd = [ffmpeg_bin(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-           "-i", "-", "-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p", "-threads", "2",
-           "-g", str(FPS * 2), str(out_path)]
+    cmd = [
+        ffmpeg_bin(),
+        "-y",
+        "-loglevel",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        f"{W}x{H}",
+        "-r",
+        str(FPS),
+        "-i",
+        "-",
+        "-c:v",
+        "libx264",
+        "-preset",
+        preset,
+        "-crf",
+        str(crf),
+        "-pix_fmt",
+        "yuv420p",
+        "-threads",
+        "2",
+        "-g",
+        str(FPS * 2),
+        str(out_path),
+    ]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE, **proc_kwargs())
     for fi in range(f0, f1):
         p.stdin.write(_R.frame(fi / FPS).tobytes())
@@ -437,8 +501,21 @@ def _render_chunk(args):
     return f1 - f0
 
 
-def render_video(plan_path: Path, out_path: Path, W: int, H: int, vertical=False, t0=0.0, t1=None, workers=None,
-                 crf=18, preset="medium", log=print, progress=None, cancel=None):
+def render_video(
+    plan_path: Path,
+    out_path: Path,
+    W: int,
+    H: int,
+    vertical=False,
+    t0=0.0,
+    t1=None,
+    workers=None,
+    crf=18,
+    preset="medium",
+    log=print,
+    progress=None,
+    cancel=None,
+):
     """Render [t0, t1] of the plan to out_path. progress(done, total); cancel = threading.Event-like."""
     plan = json.loads(Path(plan_path).read_text())
     t1 = plan["duration"] if t1 is None else t1
@@ -451,8 +528,11 @@ def render_video(plan_path: Path, out_path: Path, W: int, H: int, vertical=False
         old.unlink()
     n_chunks = max(1, min(workers * 3, total // (FPS * 4) or 1))
     bounds = np.linspace(f0, f1, n_chunks + 1).astype(int)
-    jobs = [(int(bounds[i]), int(bounds[i + 1]), parts_dir / f"part_{i:04d}.mp4", crf, preset) for i in range(n_chunks)
-            if bounds[i + 1] > bounds[i]]
+    jobs = [
+        (int(bounds[i]), int(bounds[i + 1]), parts_dir / f"part_{i:04d}.mp4", crf, preset)
+        for i in range(n_chunks)
+        if bounds[i + 1] > bounds[i]
+    ]
     start = time.time()
     done = 0
     ctx = get_context(os.environ.get("STORY_FILM_MP") or ("spawn" if os.name == "nt" else "fork"))
@@ -475,8 +555,12 @@ def render_video(plan_path: Path, out_path: Path, W: int, H: int, vertical=False
         pool.join()
     lst = parts_dir / "list.txt"
     lst.write_text("".join(f"file '{j[2].resolve().as_posix()}'\n" for j in jobs))
-    r = subprocess.run([ffmpeg_bin(), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy",
-                        str(out_path)], capture_output=True, text=True, **proc_kwargs())
+    r = subprocess.run(
+        [ffmpeg_bin(), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(out_path)],
+        capture_output=True,
+        text=True,
+        **proc_kwargs(),
+    )
     if r.returncode != 0:
         raise FilmError("ffmpeg concat failed: " + r.stderr[-800:])
     for j in jobs:

@@ -1,0 +1,18 @@
+{
+  "name": "story-film-studio-ui",
+  "private": true,
+  "description": "Lint/format tooling for the app UI (the app itself does not need Node).",
+  "scripts": {
+    "lint": "eslint ui",
+    "format": "prettier --write ui",
+    "format:check": "prettier --check ui",
+    "icons": "node tools/build-icons.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "lucide-static": "^0.460.0",
+    "prettier": "^3.3.0"
+  }
+}

@@ -1,4 +1,5 @@
 """Quality checks, contact sheet, thumbnail and YouTube metadata."""
+
 from __future__ import annotations
 
 import copy
@@ -10,7 +11,7 @@ import soundfile as sf
 from PIL import Image, ImageDraw
 
 from . import draw
-from .common import BG, FPS, font, font_latin, fmt_time
+from .common import BG, fmt_time, font, font_latin
 from .render import Renderer
 
 
@@ -48,11 +49,15 @@ def check_question_no_glow(plan, W=1920, H=1080):
         return False, "key word not found on the question card"
     cols = [np.array(plan["color"], np.int16)] + ([np.array(plan["color2"], np.int16)] if plan.get("color2") else [])
     worst = 0
-    for (x0, y0, x1, y1) in boxes:
+    for x0, y0, x1, y1 in boxes:
         ring = []
         for g in range(4, 16):
-            for (xa, ya, xb, yb) in ((x0 - g, y0 - g, x1 + g, y0 - g + 1), (x0 - g, y1 + g - 1, x1 + g, y1 + g),
-                                     (x0 - g, y0, x0 - g + 1, y1), (x1 + g - 1, y0, x1 + g, y1)):
+            for xa, ya, xb, yb in (
+                (x0 - g, y0 - g, x1 + g, y0 - g + 1),
+                (x0 - g, y1 + g - 1, x1 + g, y1 + g),
+                (x0 - g, y0, x0 - g + 1, y1),
+                (x1 + g - 1, y0, x1 + g, y1),
+            ):
                 xa, xb = max(0, xa), min(W, xb)
                 ya, yb = max(0, ya), min(H, yb)
                 if xb > xa and yb > ya:
@@ -97,8 +102,11 @@ def run(plan, out_dir: Path, master_path: Path, loudness: dict, vertical=False, 
     tgt = plan.get("target_minutes")
     if tgt:
         diff = dur - tgt * 60
-        check("duration", abs(diff) <= 10 if tgt >= 3 else abs(diff) <= max(10, tgt * 60 * 0.25),
-              f"{fmt_time(dur)} vs target {tgt} min ({diff:+.0f}s)")
+        check(
+            "duration",
+            abs(diff) <= 10 if tgt >= 3 else abs(diff) <= max(10, tgt * 60 * 0.25),
+            f"{fmt_time(dur)} vs target {tgt} min ({diff:+.0f}s)",
+        )
     caps = plan["captions"]
     overl = sum(1 for a, b in zip(caps, caps[1:]) if b["t0"] < a["t1"] - 0.01)
     check("captions", overl == 0 and all(len(c["lines"]) <= 2 for c in caps), f"{len(caps)} captions, {overl} overlaps")

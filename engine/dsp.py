@@ -1,4 +1,5 @@
 """Small DSP toolkit: noise colours, filters, envelopes, reverb, panning."""
+
 from __future__ import annotations
 
 from functools import lru_cache
@@ -74,7 +75,7 @@ def adsr(n, a, d, s, r):
     e[:na] = np.linspace(0, 1, na, dtype=np.float32) if na else e[:na]
     nd2 = min(nd, max(0, n - na))
     if nd2:
-        e[na:na + nd2] = np.linspace(1, s, nd2, dtype=np.float32)
+        e[na : na + nd2] = np.linspace(1, s, nd2, dtype=np.float32)
     nr = min(nr, n)
     if nr:
         e[-nr:] *= np.linspace(1, 0, nr, dtype=np.float32)
@@ -105,7 +106,7 @@ def place(dst, src, start):
     a = max(0, start)
     b = min(len(dst), start + len(src))
     if b > a:
-        dst[a:b] += src[a - start:b - start]
+        dst[a:b] += src[a - start : b - start]
 
 
 def pan_st(x, pan):
@@ -124,12 +125,17 @@ def db(v):
 def impulse(kind):
     """Stereo reverb impulse responses for each acoustic space."""
     rng = np.random.default_rng({"room": 1, "hall": 2, "outdoor": 3, "music": 4, "cinema": 5}[kind])
-    spec = {"room": (0.45, 5200, 0.012), "hall": (1.5, 4200, 0.02), "outdoor": (0.35, 3000, 0.03),
-            "music": (2.8, 5600, 0.018), "cinema": (2.0, 4000, 0.015)}[kind]
+    spec = {
+        "room": (0.45, 5200, 0.012),
+        "hall": (1.5, 4200, 0.02),
+        "outdoor": (0.35, 3000, 0.03),
+        "music": (2.8, 5600, 0.018),
+        "cinema": (2.0, 4000, 0.015),
+    }[kind]
     dur, cut, pre = spec
     n = int(dur * 1.6 * SR)
     out = []
-    for ch in range(2):
+    for _ch in range(2):
         x = white(n, rng) * expdec(n, dur / 6.9)
         x = lp(x, cut, 2)
         x[: int(pre * SR)] = 0
@@ -138,7 +144,7 @@ def impulse(kind):
             k = int(rng.uniform(pre, pre + 0.06) * SR)
             if k < n:
                 x[k] += rng.uniform(0.2, 0.6) * (1 if rng.random() > 0.5 else -1)
-        out.append(x / (np.sqrt(np.sum(x ** 2)) + 1e-9))
+        out.append(x / (np.sqrt(np.sum(x**2)) + 1e-9))
     return np.stack(out, 1).astype(np.float32)
 
 

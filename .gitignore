@@ -9,3 +9,4 @@ packaging/Output/
 studio/update_source.json
 out/
 audio/
+node_modules/

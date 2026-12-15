@@ -4,6 +4,7 @@ Built-in templates ship with the app (updated with every app update). User templ
 AppData/StoryFilmStudio/templates and override a built-in one with the same id. A user template
 may contain only some prompt files; the rest fall back to the base template ("heartbreak-story").
 """
+
 from __future__ import annotations
 
 import json
@@ -36,7 +37,7 @@ def _dirs():
             continue
         for d in sorted(root.iterdir()):
             if (d / "template.json").exists():
-                seen[d.name] = (d, builtin)       # user templates override built-in ones
+                seen[d.name] = (d, builtin)  # user templates override built-in ones
     return seen
 
 
@@ -47,9 +48,19 @@ def list_all() -> list:
             t = _read_json(d / "template.json")
         except TemplateError:
             continue
-        out.append({"id": tid, "name": t.get("name", tid), "description": t.get("description", ""),
-                    "version": t.get("version", 1), "author": t.get("author", ""), "builtin": builtin,
-                    "path": str(d), "minutes": t.get("minutes", {}), "vertical": t.get("vertical", False)})
+        out.append(
+            {
+                "id": tid,
+                "name": t.get("name", tid),
+                "description": t.get("description", ""),
+                "version": t.get("version", 1),
+                "author": t.get("author", ""),
+                "builtin": builtin,
+                "path": str(d),
+                "minutes": t.get("minutes", {}),
+                "vertical": t.get("vertical", False),
+            }
+        )
     out.sort(key=lambda x: (not x["builtin"], x["name"].lower()))
     return out
 
@@ -81,15 +92,21 @@ class Template:
         def sub(m):
             k = m.group(1)
             return str(vals[k]) if k in vals else m.group(0)
+
         return re.sub(r"\{\{([A-Z_]+)\}\}", sub, text)
 
     def system_prompt(self, channel: str) -> str:
         """Stable system prompt (cached): template rules + the engine's timeline reference."""
         ref = (RES / "reference" / "timeline.md").read_text(encoding="utf-8")
         example = (RES / "reference" / "example_timeline.json").read_text(encoding="utf-8")
-        return (self.render("system", CHANNEL=channel) +
-                "\n\n# ENGINE REFERENCE (what the renderer can do)\n\n" + ref +
-                "\n\n# WORKING EXAMPLE timeline.json (short)\n\n```json\n" + example + "\n```\n")
+        return (
+            self.render("system", CHANNEL=channel)
+            + "\n\n# ENGINE REFERENCE (what the renderer can do)\n\n"
+            + ref
+            + "\n\n# WORKING EXAMPLE timeline.json (short)\n\n```json\n"
+            + example
+            + "\n```\n"
+        )
 
 
 def _safe_id(name: str) -> str:
@@ -107,7 +124,7 @@ def duplicate(tid: str, new_name: str) -> dict:
         dst = USER_TEMPLATES / nid
         i += 1
     shutil.copytree(src.dir, dst)
-    for key in PROMPT_KEYS:                   # make the copy self-contained and editable
+    for key in PROMPT_KEYS:  # make the copy self-contained and editable
         name = src.meta.get("prompts", {}).get(key, f"{key}.md")
         if not (dst / name).exists():
             (dst / name).write_text(src.prompt(key), encoding="utf-8")
@@ -133,7 +150,7 @@ def import_zip(zip_path: str) -> dict:
         for n in names:
             if not n.startswith(prefix):
                 continue
-            rel = Path(n[len(prefix):])
+            rel = Path(n[len(prefix) :])
             if rel.is_absolute() or ".." in rel.parts:
                 raise TemplateError(f"unsafe path in zip: {n}")
             if rel.suffix.lower() not in (".json", ".md", ".txt", ".png", ".jpg"):

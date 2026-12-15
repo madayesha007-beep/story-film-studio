@@ -58,4 +58,14 @@ GitHub Actions builds the installer on Windows, self-tests it (voice + a short r
 - `ui/` — the app's HTML/CSS/JS. `templates/` — built-in templates. `reference/` — the timeline.json reference.
 - `SKILL.md` — this repository is also a Claude Code skill (story-film).
 - Run from source: `pip install -r requirements.txt`, then `python studio/main.py` (or `--selftest`).
-- Tests: `python tests/test_app_flow.py` runs the whole app flow with Claude mocked.
+- Checks (all run in GitHub Actions before any installer is built):
+
+| Tool | What it checks | Run it |
+|---|---|---|
+| Ruff | Python lint + formatting (Black style) | `ruff check .` and `ruff format .` |
+| Pytest | 130+ fast tests: colors, captions, validation, every sound effect, pose and set, a full compile + render | `pytest` |
+| Pytest (slow) | the whole app flow with Claude mocked: ideas, outline, script, film plan, change, render | `pytest -m slow` |
+| ESLint + Prettier | the app's JavaScript and CSS | `npm ci`, then `npx eslint ui` and `npx prettier --check ui` |
+
+- Icons: [Lucide](https://lucide.dev) (ISC license), copied into `ui/icons.js` by `npm run icons`, so the app works offline.
+- Installer: Inno Setup (`packaging/installer.iss`), app bundle: PyInstaller (`packaging/studio.spec`).

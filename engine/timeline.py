@@ -4,6 +4,7 @@ The plan holds everything the renderer and the audio mixer need, in absolute sec
 segments (scenes and cards), actor/object/feature tracks, captions, voice clips,
 sound-effect events, ambience beds and the music map. Picture and sound are derived
 from the same tracks, so they cannot drift apart."""
+
 from __future__ import annotations
 
 import json
@@ -74,7 +75,7 @@ def validate(tl: dict) -> list[str]:
         cast = {}
     prot = [k for k, c in cast.items() if isinstance(c, dict) and c.get("protagonist")]
     if len(prot) != 1:
-        v.err("$.cast", f"exactly one actor needs \"protagonist\": true (found {len(prot)})")
+        v.err("$.cast", f'exactly one actor needs "protagonist": true (found {len(prot)})')
     for aid, c in cast.items():
         p = f"$.cast.{aid}"
         if not re.fullmatch(r"[a-z][a-z0-9_]*", aid):
@@ -160,7 +161,7 @@ def validate(tl: dict) -> list[str]:
                         if ln.get("actor") not in cast:
                             v.err(bp + ".line", "actor must be in the cast")
                     elif ln.get("actor") not in actors:
-                        v.err(bp + ".line", "actor must be in this scene (or use \"via\": \"phone\"/\"voiceover\")")
+                        v.err(bp + ".line", 'actor must be in this scene (or use "via": "phone"/"voiceover")')
                     if not ln.get("via") and len((ln.get("text") or "").split()) > 9:
                         v.warn(bp + ".line", "keep on-screen lines to 6-8 words")
                 for ai, act in enumerate(b.get("do", [])):
@@ -183,6 +184,7 @@ def validate(tl: dict) -> list[str]:
 
 def _item_types():
     from .draw import ITEM_TYPES
+
     return ITEM_TYPES
 
 
@@ -301,17 +303,28 @@ def compile_plan(tl: dict, project: Path, log=print) -> dict:
         cid = f"v{len(voice_clips):04d}"
         clips_audio[cid] = x
         dur = len(x) / 48000.0
-        voice_clips.append({"id": cid, "t": round(t, 4), "dur": round(dur, 4), "kind": kind,
-                            "actor": actor, "pan": pan, "text": text})
+        voice_clips.append(
+            {"id": cid, "t": round(t, 4), "dur": round(dur, 4), "kind": kind, "actor": actor, "pan": pan, "text": text}
+        )
         return dur
 
     def ev(t, name, gain=0.0, pan=0.0, env="room", **params):
-        events.append({"t": round(float(t), 4), "name": name, "gain": gain, "pan": round(float(pan), 3),
-                       "env": env, "p": params})
+        events.append({"t": round(float(t), 4), "name": name, "gain": gain, "pan": round(float(pan), 3), "env": env, "p": params})
 
     # count spoken text for progress
-    total_sent = sum(len(split_sentences(b.get("say", ""))) + (len(split_sentences(b["line"]["text"])) if b.get("line", {}).get("via") else 1 if b.get("line", {}).get("speak") else 0)
-                     for ch in tl["chapters"] for sc in ch["scenes"] for b in sc["beats"])
+    total_sent = sum(
+        len(split_sentences(b.get("say", "")))
+        + (
+            len(split_sentences(b["line"]["text"]))
+            if b.get("line", {}).get("via")
+            else 1
+            if b.get("line", {}).get("speak")
+            else 0
+        )
+        for ch in tl["chapters"]
+        for sc in ch["scenes"]
+        for b in sc["beats"]
+    )
     done = [0]
 
     t = 0.0
@@ -326,19 +339,44 @@ def compile_plan(tl: dict, project: Path, log=print) -> dict:
             t += TIME_CARD
         if not ch.get("cold_open") and ch.get("card", True):
             chap_no += 1
-            segments.append({"kind": "card", "type": "chapter", "t0": t, "t1": t + CHAPTER_CARD,
-                             "number": chap_no, "text": ch["title"]})
+            segments.append(
+                {"kind": "card", "type": "chapter", "t0": t, "t1": t + CHAPTER_CARD, "number": chap_no, "text": ch["title"]}
+            )
             ev(t + 0.02, "whoosh", -4, env="none")
             ev(t + 0.42, "boom", -5, env="none")
             t += CHAPTER_CARD
-        chapter_marks.append({"t": ch_start, "title": ch["title"].title() if not ch.get("cold_open") else "Intro",
-                              "chapter": None if ch.get("cold_open") else chap_no})
+        chapter_marks.append(
+            {
+                "t": ch_start,
+                "title": ch["title"].title() if not ch.get("cold_open") else "Intro",
+                "chapter": None if ch.get("cold_open") else chap_no,
+            }
+        )
         for si, sc in enumerate(ch["scenes"]):
-            seg, t, glow_now = _compile_scene(tl, sc, ci, si, t, glow_now, protagonist, cast, lang,
-                                              n_voice, n_speed, add_clip, captions, ev, music_marks, log, done, total_sent)
+            seg, t, glow_now = _compile_scene(
+                tl,
+                sc,
+                ci,
+                si,
+                t,
+                glow_now,
+                protagonist,
+                cast,
+                lang,
+                n_voice,
+                n_speed,
+                add_clip,
+                captions,
+                ev,
+                music_marks,
+                log,
+                done,
+                total_sent,
+            )
             segments.append(seg)
-            ambience.append({"t0": seg["t0"], "t1": seg["t1"], "set": seg["set"], "light": seg["light"],
-                             "weather": seg["weather"]})
+            ambience.append(
+                {"t0": seg["t0"], "t1": seg["t1"], "set": seg["set"], "light": seg["light"], "weather": seg["weather"]}
+            )
         if ch.get("title_card"):
             segments.append({"kind": "card", "type": "title", "t0": t, "t1": t + TITLE_CARD, "text": tl["title"]})
             ev(t + 0.05, "whoosh", -6, env="none")
@@ -348,20 +386,42 @@ def compile_plan(tl: dict, project: Path, log=print) -> dict:
     q = tl["question"]
     segments.append({"kind": "card", "type": "question", "t0": t, "t1": t + QUESTION, "text": q["text"], "key": q["key"]})
     ev(t + 0.25, "boom", -8, env="none")
-    music_map.append({"t0": t, "t1": t + QUESTION + END_CARD, "mood": tl["chapters"][-1].get("outro_mood",
-                      tl["chapters"][-1].get("mood", "hope")), "chapter": "outro"})
+    music_map.append(
+        {
+            "t0": t,
+            "t1": t + QUESTION + END_CARD,
+            "mood": tl["chapters"][-1].get("outro_mood", tl["chapters"][-1].get("mood", "hope")),
+            "chapter": "outro",
+        }
+    )
     t += QUESTION
     segments.append({"kind": "card", "type": "end", "t0": t, "t1": t + END_CARD})
     t += END_CARD
     total = t
 
     plan = {
-        "version": 1, "title": tl["title"], "language": lang, "color": list(color), "color2": list(colors[1]) if len(colors) > 1 else None, "color_name": tl["color"],
-        "duration": round(total, 3), "target_minutes": tl.get("target_minutes"), "ending": tl.get("ending"),
-        "protagonist": protagonist, "segments": segments, "captions": captions, "voice_clips": voice_clips,
-        "events": sorted(events, key=lambda e: e["t"]), "music": music_map, "music_marks": music_marks,
-        "ambience": ambience, "chapters": chapter_marks, "question": q,
-        "thumbnail": tl.get("thumbnail"), "thumbnails": tl.get("thumbnails"), "youtube": tl.get("youtube", {}),
+        "version": 1,
+        "title": tl["title"],
+        "language": lang,
+        "color": list(color),
+        "color2": list(colors[1]) if len(colors) > 1 else None,
+        "color_name": tl["color"],
+        "duration": round(total, 3),
+        "target_minutes": tl.get("target_minutes"),
+        "ending": tl.get("ending"),
+        "protagonist": protagonist,
+        "segments": segments,
+        "captions": captions,
+        "voice_clips": voice_clips,
+        "events": sorted(events, key=lambda e: e["t"]),
+        "music": music_map,
+        "music_marks": music_marks,
+        "ambience": ambience,
+        "chapters": chapter_marks,
+        "question": q,
+        "thumbnail": tl.get("thumbnail"),
+        "thumbnails": tl.get("thumbnails"),
+        "youtube": tl.get("youtube", {}),
         "safety_card": bool(tl.get("safety_card", False)),
     }
     return plan, clips_audio
@@ -374,8 +434,26 @@ def _resolve_floor(setname, on):
     return float(an.get("floor", GROUND))
 
 
-def _compile_scene(tl, sc, ci, si, t, glow_now, protagonist, cast, lang, n_voice, n_speed,
-                   add_clip, captions, ev, music_marks, log, done, total_sent):
+def _compile_scene(
+    tl,
+    sc,
+    ci,
+    si,
+    t,
+    glow_now,
+    protagonist,
+    cast,
+    lang,
+    n_voice,
+    n_speed,
+    add_clip,
+    captions,
+    ev,
+    music_marks,
+    log,
+    done,
+    total_sent,
+):
     st = sc["set"]
     sd = SETS[st]
     sid = sc.get("id", f"c{ci}s{si}")
@@ -388,32 +466,67 @@ def _compile_scene(tl, sc, ci, si, t, glow_now, protagonist, cast, lang, n_voice
         if age == "old" and "cane" not in markers and c.get("cane", True):
             markers.append("cane")
         actors[aid] = {
-            "x": anchor_x(st, a.get("at", "center")), "pose": a.get("pose", "stand"),
+            "x": anchor_x(st, a.get("at", "center")),
+            "pose": a.get("pose", "stand"),
             "face": -1.0 if a.get("face", "right") == "left" else 1.0,
-            "opacity": float(a.get("opacity", 1.0)), "hold": a.get("hold"),
-            "markers": markers, "scale": {"child": 0.68, "adult": 1.0, "old": 0.96}[age], "age": age,
-            "protagonist": aid == protagonist, "surface": _resolve_floor(st, a.get("on")),
-            "walks": [], "poses": [], "turns": [], "fades": [], "holds": [], "surfaces": [], "knocks": [],
+            "opacity": float(a.get("opacity", 1.0)),
+            "hold": a.get("hold"),
+            "markers": markers,
+            "scale": {"child": 0.68, "adult": 1.0, "old": 0.96}[age],
+            "age": age,
+            "protagonist": aid == protagonist,
+            "surface": _resolve_floor(st, a.get("on")),
+            "walks": [],
+            "poses": [],
+            "turns": [],
+            "fades": [],
+            "holds": [],
+            "surfaces": [],
+            "knocks": [],
             "phase": (stable_seed(aid) % 1000) / 1000 * 2 * math.pi,
         }
     objects = {}
     for o in sc.get("objects", []):
         on = o.get("on", "ground")
-        objects[o["id"]] = {"type": o["type"], "x": anchor_x(st, o.get("at", "center")) + float(o.get("dx", 0)),
-                            "y": float(sd.surfaces[on]), "visible": bool(o.get("visible", True)), "events": []}
-    scd = {"id": sid, "set": st, "light": sc.get("light", "neutral"), "weather": sc.get("weather", "none"),
-           "t0": t0, "t1": None, "transition": sc.get("transition", "fade"), "actors": actors, "objects": objects,
-           "transfers": [], "drops": [], "door": [], "monitor": [], "cars": [], "trains": [], "shakes": [],
-           "flashes": [], "lines": [], "glow_kf": [], "camera_kf": [], "chapter": ci}
+        objects[o["id"]] = {
+            "type": o["type"],
+            "x": anchor_x(st, o.get("at", "center")) + float(o.get("dx", 0)),
+            "y": float(sd.surfaces[on]),
+            "visible": bool(o.get("visible", True)),
+            "events": [],
+        }
+    scd = {
+        "id": sid,
+        "set": st,
+        "light": sc.get("light", "neutral"),
+        "weather": sc.get("weather", "none"),
+        "t0": t0,
+        "t1": None,
+        "transition": sc.get("transition", "fade"),
+        "actors": actors,
+        "objects": objects,
+        "transfers": [],
+        "drops": [],
+        "door": [],
+        "monitor": [],
+        "cars": [],
+        "trains": [],
+        "shakes": [],
+        "flashes": [],
+        "lines": [],
+        "glow_kf": [],
+        "camera_kf": [],
+        "chapter": ci,
+    }
     g0 = float(sc.get("glow", glow_now))
     scd["glow_kf"].append([t0, g0])
     glow_now = g0
 
-    actions = []   # (abs_t, seq, act)
+    actions = []  # (abs_t, seq, act)
     seq = 0
     pan_of = lambda aid: max(-1.0, min(1.0, (actors[aid]["x"] - 960) / 960)) * 0.6 if aid in actors else 0.0
     beat_marks = []
-    for bi, b in enumerate(sc["beats"]):
+    for _bi, b in enumerate(sc["beats"]):
         tb = t
         cur = tb + BEAT_LEAD
         say = b.get("say", "")
@@ -436,7 +549,9 @@ def _compile_scene(tl, sc, ci, si, t, glow_now, protagonist, cast, lang, n_voice
         if ln and ln.get("via"):
             aid = ln["actor"]
             c = cast[aid]
-            voice = c.get("voice") or ("af_heart" if set(c.get("markers", [])) & {"long_hair", "dress", "bun", "bow"} else "am_adam")
+            voice = c.get("voice") or (
+                "af_heart" if set(c.get("markers", [])) & {"long_hair", "dress", "bun", "bow"} else "am_adam"
+            )
             cur += 0.2 if say else 0.0
             sents = split_sentences(ln["text"])
             for si_, sent in enumerate(sents):
@@ -457,7 +572,9 @@ def _compile_scene(tl, sc, ci, si, t, glow_now, protagonist, cast, lang, n_voice
             aid = ln["actor"]
             if ln.get("speak"):
                 c = cast[aid]
-                voice = c.get("voice") or ("af_heart" if set(c.get("markers", [])) & {"long_hair", "dress", "bun", "bow"} else "am_adam")
+                voice = c.get("voice") or (
+                    "af_heart" if set(c.get("markers", [])) & {"long_hair", "dress", "bun", "bow"} else "am_adam"
+                )
                 if lang == "hi" and not c.get("voice"):
                     voice = "hf_alpha" if voice.startswith("af") else "hm_psi"
                 cur += 0.2 if say else 0.0
@@ -466,7 +583,7 @@ def _compile_scene(tl, sc, ci, si, t, glow_now, protagonist, cast, lang, n_voice
                 scd["lines"].append([round(cur - 0.15, 3), round(cur + dur + 0.45, 3), aid, ln["text"]])
                 cur += dur
             else:
-                pass   # placed after beat end is known
+                pass  # placed after beat end is known
         end = cur + float(b.get("pause", 0.5))
         if b.get("hold"):
             end = max(end, tb + float(b["hold"]))
@@ -500,8 +617,7 @@ def _compile_scene(tl, sc, ci, si, t, glow_now, protagonist, cast, lang, n_voice
     _blocking_warnings(scd, rt, st, log)
     _derive_events(scd, rt, ev, st)
     scd.pop("_cam_overrides", None)
-    seg = {"kind": "scene", "t0": t0, "t1": t, "set": st, "light": scd["light"], "weather": scd["weather"],
-           "scene": scd}
+    seg = {"kind": "scene", "t0": t0, "t1": t, "set": st, "light": scd["light"], "weather": scd["weather"], "scene": scd}
     return seg, t, glow_now
 
 
@@ -533,7 +649,7 @@ def _build_camera(scd, sc, t0, t1):
         kf = [[t0, 1.1, None, 0.0, -170.0], [t1, 1.1, None, 0.0, 170.0]]
     elif preset == "drift":
         kf = [[t0, 1.05, focus, 0.2, -50.0], [t1, 1.06, focus, 0.2, 50.0]]
-    for (tb, cam, tend) in scd.get("_cam_overrides", []):
+    for tb, cam, tend in scd.get("_cam_overrides", []):
         rt = SceneRT({**scd, "camera_kf": kf})
         z, cx, _ = rt.camera(tb)
         foc = cam.get("focus", focus)
@@ -554,7 +670,7 @@ def _apply_actions(scd, actions, st):
     A = scd["actors"]
     state = {aid: {"pose": a["pose"], "face": a["face"], "op": a["opacity"], "hold": a["hold"]} for aid, a in A.items()}
     rt = SceneRT(scd)
-    for (t, _, act) in actions:
+    for t, _, act in actions:
         if "actor" in act:
             aid = act["actor"]
             a, s = A[aid], state[aid]
@@ -658,7 +774,7 @@ def _apply_actions(scd, actions, st):
     for o in scd["objects"].values():
         o["events"].sort(key=lambda e: e[0])
     rt = SceneRT(scd)
-    for (t, item, aid, put) in scd.pop("_pending_drops", []):
+    for t, item, aid, put in scd.pop("_pending_drops", []):
         pts, _, _ = rt.actor_pts(aid, t)
         x, y = pts["haF"]
         if put:
@@ -669,13 +785,37 @@ def _apply_actions(scd, actions, st):
 
 
 # --------------------------------------------------------------------------- automatic sound events
-ITEM_SOUND = {"letter": "paper", "photo": "paper", "bills": "paper", "cash": "cash", "flowers": "paper_soft",
-              "ring": "ring_tink", "keys": "keys", "phone": "phone_handle", "gift": "paper_soft", "teddy": "cloth_small",
-              "suitcase": "bag_handle", "bag": "bag_handle", "cup": "cup_down", "medicine": "pill_rattle",
-              "umbrella": "cloth_small", "ball": "cloth_small", "candle": "cloth_small"}
-DROP_SOUND = {"ring": "ring_drop", "keys": "keys_drop", "phone": "phone_drop", "letter": "paper_fall",
-              "photo": "paper_fall", "bills": "paper_fall", "cash": "paper_fall", "flowers": "flowers_drop",
-              "cup": "glass_break", "medicine": "pill_drop"}
+ITEM_SOUND = {
+    "letter": "paper",
+    "photo": "paper",
+    "bills": "paper",
+    "cash": "cash",
+    "flowers": "paper_soft",
+    "ring": "ring_tink",
+    "keys": "keys",
+    "phone": "phone_handle",
+    "gift": "paper_soft",
+    "teddy": "cloth_small",
+    "suitcase": "bag_handle",
+    "bag": "bag_handle",
+    "cup": "cup_down",
+    "medicine": "pill_rattle",
+    "umbrella": "cloth_small",
+    "ball": "cloth_small",
+    "candle": "cloth_small",
+}
+DROP_SOUND = {
+    "ring": "ring_drop",
+    "keys": "keys_drop",
+    "phone": "phone_drop",
+    "letter": "paper_fall",
+    "photo": "paper_fall",
+    "bills": "paper_fall",
+    "cash": "paper_fall",
+    "flowers": "flowers_drop",
+    "cup": "glass_break",
+    "medicine": "pill_drop",
+}
 
 
 def _derive_events(scd, rt, ev, st):
@@ -685,7 +825,7 @@ def _derive_events(scd, rt, ev, st):
     surface = "wet" if wet else sd.floor
     pan = lambda x: max(-1.0, min(1.0, (x - 960) / 960)) * 0.6
     t0s, t1s = scd["t0"], scd["t1"]
-    for aid, a in scd["actors"].items():
+    for _aid, a in scd["actors"].items():
         heavy = 0.0 if a["age"] != "child" else -5.0
         # footsteps on every heel strike
         for w in a["walks"]:
@@ -702,11 +842,19 @@ def _derive_events(scd, rt, ev, st):
                     break
                 tau = float(np.interp(dk, ds, taus))
                 x = w[2] + math.copysign(dk, w[3] - w[2])
-                ev(w[0] + tau, "footstep", heavy + (2.0 if w[4] == "run" else 0.0) - (3.0 if w[4] == "slow" else 0.0),
-                   pan(x), env, surface=surface, idx=k, run=w[4] == "run")
+                ev(
+                    w[0] + tau,
+                    "footstep",
+                    heavy + (2.0 if w[4] == "run" else 0.0) - (3.0 if w[4] == "slow" else 0.0),
+                    pan(x),
+                    env,
+                    surface=surface,
+                    idx=k,
+                    run=w[4] == "run",
+                )
                 k += 1
         # pose transition sounds
-        for (t, dur, src, dst) in a["poses"]:
+        for t, dur, src, dst in a["poses"]:
             ts, td = rig.POSES[src]["tags"], rig.POSES[dst]["tags"]
             x = rt.actor_x(a, t)
             seat = _seat_kind(st, x)
@@ -728,7 +876,7 @@ def _derive_events(scd, rt, ev, st):
                 ev(t + dur, "sob", -4.0, pan(x), env)
         # crying: breath catches synced with the visible sob bursts
         cry_spans = _pose_spans(a, t0s, t1s, lambda p: "cry" in rig.POSES[p]["tags"])
-        for (c0, c1) in cry_spans:
+        for c0, c1 in cry_spans:
             k0 = math.ceil((c0 + 1.0) * 0.31 + a["phase"] / (2 * math.pi))
             k = k0
             while True:
@@ -738,22 +886,22 @@ def _derive_events(scd, rt, ev, st):
                 ev(tb + 0.1, "sob_catch" if k % 2 else "sniff", -7.0, pan(rt.actor_x(a, tb)), env)
                 k += 1
         # typing while in a typing pose
-        for (c0, c1) in _pose_spans(a, t0s, t1s, lambda p: "type" in rig.POSES[p]["tags"]):
+        for c0, c1 in _pose_spans(a, t0s, t1s, lambda p: "type" in rig.POSES[p]["tags"]):
             ev(c0 + 0.4, "typing", -6.0, pan(rt.actor_x(a, c0)), env, dur=max(0.5, c1 - c0 - 0.6))
         for kt in a["knocks"]:
             ev(kt, "knock_one", 0.0, pan(rt.actor_x(a, kt) + 60 * a["face"]), env)
-        for (t, item) in a["holds"]:
+        for t, item in a["holds"]:
             if item:
                 ev(t + 0.05, ITEM_SOUND.get(item, "cloth_small"), -4.0, pan(rt.actor_x(a, t)), env)
-    for (t, t1, item, src, dst) in scd["transfers"]:
+    for t, _t1, item, _src, _dst in scd["transfers"]:
         ev(t + 0.25, ITEM_SOUND.get(item, "cloth_small"), -3.0, 0.0, env)
-    for (t, item, x, y0, y1, tl, put) in scd["drops"]:
+    for t, item, x, _y0, _y1, tl, put in scd["drops"]:
         if put:
             ev(t, "cup_down" if item == "cup" else ITEM_SOUND.get(item, "thud_soft"), -4.0, pan(x), env)
         else:
             ev(tl, DROP_SOUND.get(item, "thud_soft"), 0.0, pan(x), env)
-    for oid, o in scd["objects"].items():
-        for (t, kind, dur) in o["events"]:
+    for _oid, o in scd["objects"].items():
+        for t, kind, dur in o["events"]:
             if kind == "ring":
                 ev(t, "phone_ring", -2.0, pan(o["x"]), env, dur=dur)
             elif kind == "vibrate":
@@ -763,21 +911,21 @@ def _derive_events(scd, rt, ev, st):
             elif kind == "drop":
                 fall = math.sqrt(max(0.0, 2 * (GROUND - o["y"]) / 2600.0))
                 ev(t + fall, DROP_SOUND.get(o["type"], "thud_soft"), 0.0, pan(o["x"]), env)
-    for (t, state) in scd["door"]:
+    for t, state in scd["door"]:
         name = {"open": "door_open", "close": "door_close", "slam": "door_slam"}[state]
         ev(t + (0.18 if state == "slam" else 0.0), name, 0.0, pan(1120), env)
     for tb in rt.beep_times(t0s, t1s):
         ev(tb, "monitor_beep", -9.0, pan(1440), env)
-    for (t, state, bpm) in scd["monitor"]:
+    for t, state, _bpm in scd["monitor"]:
         if state == "flatline":
             ev(t, "flatline", -6.0, pan(1440), env, dur=6.0)
-    for (t, d) in scd["cars"]:
+    for t, d in scd["cars"]:
         ev(t, "car_pass", -2.0, 0.0, "outdoor", dir=d, dur=CAR_DUR)
-    for (t, kind) in scd["trains"]:
+    for t, kind in scd["trains"]:
         ev(t, "train_" + kind, -1.0, 0.0, "hall")
     for (t,) in scd["flashes"]:
         ev(t + 0.7, "thunder", 0.0, 0.0, "outdoor")
-    for (t, amp) in scd["shakes"]:
+    for t, amp in scd["shakes"]:
         ev(t, "sub_hit", -4.0 + 3 * min(1.0, amp), 0.0, "none")
 
 
@@ -786,19 +934,26 @@ def _blocking_warnings(scd, rt, st, log):
     seats = [a["x"] for a in SETS[st].anchors.values() if a.get("seat")]
     for aid, a in scd["actors"].items():
         checks = [(scd["t0"], a["pose"])] + [(p[0] + p[1], p[3]) for p in a["poses"]]
-        for (t, pose) in checks:
+        for t, pose in checks:
             tags = rig.POSES[pose]["tags"]
             x = rt.actor_x(a, t)
             if "sit" in tags and not any(abs(x - sx) < 45 for sx in seats):
-                log(f"  warning scene {scd['id']}: {aid} uses '{pose}' at x={x:.0f} but no seat is there "
-                    f"(seats in {st}: {[k for k, v in SETS[st].anchors.items() if v.get('seat')]}); use sit_floor or move")
-            if "lie" in tags and rt.surface(a, t) == GROUND and st in ("bedroom", "hospital") and abs(x - SETS[st].anchors["bed"]["x"]) < 120:
-                log(f"  warning scene {scd['id']}: {aid} lies at the bed without \"on\": \"bed\"")
+                log(
+                    f"  warning scene {scd['id']}: {aid} uses '{pose}' at x={x:.0f} but no seat is there "
+                    f"(seats in {st}: {[k for k, v in SETS[st].anchors.items() if v.get('seat')]}); use sit_floor or move"
+                )
+            if (
+                "lie" in tags
+                and rt.surface(a, t) == GROUND
+                and st in ("bedroom", "hospital")
+                and abs(x - SETS[st].anchors["bed"]["x"]) < 120
+            ):
+                log(f'  warning scene {scd["id"]}: {aid} lies at the bed without "on": "bed"')
 
 
 def _pose_spans(a, t0, t1, pred):
     spans, cur = [], (t0 if pred(a["pose"]) else None)
-    for (t, dur, src, dst) in a["poses"]:
+    for t, dur, _src, dst in a["poses"]:
         if pred(dst) and cur is None:
             cur = t + dur
         elif not pred(dst) and cur is not None:

@@ -1,4 +1,5 @@
 """Screen-space atmosphere: rain, snow, leaves, warm specks, fog, sunrise glow, dust."""
+
 from __future__ import annotations
 
 import math
@@ -130,8 +131,8 @@ def _fog(img, t):
 def _sunrise_tex(W, H, ground_frac):
     ys = np.linspace(0, 1, H)[:, None]
     xs = np.linspace(-1, 1, W)[None, :]
-    g = np.exp(-((ys - ground_frac) / 0.22) ** 2) * (ys < ground_frac + 0.02) * (1 - 0.35 * xs ** 2)
-    g += 0.35 * np.exp(-((ys - ground_frac) / 0.5) ** 2) * (ys < ground_frac)
+    g = np.exp(-(((ys - ground_frac) / 0.22) ** 2)) * (ys < ground_frac + 0.02) * (1 - 0.35 * xs**2)
+    g += 0.35 * np.exp(-(((ys - ground_frac) / 0.5) ** 2)) * (ys < ground_frac)
     col = np.array([255, 150, 90], np.float32)
     return Image.fromarray(np.clip(g[..., None] * col * 0.42, 0, 255).astype(np.uint8))
 

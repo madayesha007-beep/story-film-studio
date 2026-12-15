@@ -1,4 +1,5 @@
 """Background jobs so the window never freezes: log lines, live text, stage, progress, cancel."""
+
 from __future__ import annotations
 
 import threading
@@ -43,10 +44,20 @@ class Job:
 
     def snapshot(self, since=0):
         lines = list(self.lines)
-        return {"id": self.id, "kind": self.kind, "project_id": self.project_id, "status": self.status,
-                "stage": self.stage, "progress": self.progress, "log": lines[since:], "log_count": len(lines),
-                "live": self.live[-4000:], "result": self.result, "error": self.error,
-                "elapsed": round((self.finished or time.time()) - self.started)}
+        return {
+            "id": self.id,
+            "kind": self.kind,
+            "project_id": self.project_id,
+            "status": self.status,
+            "stage": self.stage,
+            "progress": self.progress,
+            "log": lines[since:],
+            "log_count": len(lines),
+            "live": self.live[-4000:],
+            "result": self.result,
+            "error": self.error,
+            "elapsed": round((self.finished or time.time()) - self.started),
+        }
 
 
 class JobManager:

@@ -1,12 +1,13 @@
 """Procedural sound-effect library. Every sound is synthesised from noise and oscillators,
 with per-hit random variation so repeated sounds (footsteps, beeps) never sound identical.
 Each recipe: f(rng, **params) -> mono (n,) or stereo (n,2) float32 at 48 kHz, peak ~0.3-0.9."""
+
 from __future__ import annotations
 
 import numpy as np
 
 from .common import SR
-from .dsp import (adsr, bp, brown, expdec, fade, hp, lp, pink, reson, smooth_rand, t_axis, white)
+from .dsp import adsr, bp, brown, expdec, fade, hp, lp, pink, reson, smooth_rand, t_axis, white
 
 REG = {}
 
@@ -15,6 +16,7 @@ def sound(name, gain=0.0, align="start"):
     def deco(f):
         REG[name] = (f, gain, align)
         return f
+
     return deco
 
 
@@ -43,7 +45,7 @@ def _jit(rng, v, pct=0.1):
 def _tone(f, dur, rng=None, tau=None, partials=((1, 1.0),), phase=0.0):
     t = t_axis(dur)
     x = np.zeros_like(t)
-    for (k, a) in partials:
+    for k, a in partials:
         x += a * np.sin(2 * np.pi * f * k * t + phase * k)
     if tau:
         x *= np.exp(-t / tau)
@@ -58,9 +60,9 @@ def _burst(rng, dur, f1, f2, tau, order=2):
 def _mix(*parts):
     n = max(len(p[1]) + _n(p[0]) for p in parts)
     out = np.zeros(n, np.float32)
-    for (off, x) in parts:
+    for off, x in parts:
         a = _n(off) if off else 0
-        out[a:a + len(x)] += x
+        out[a : a + len(x)] += x
     return out
 
 
@@ -103,7 +105,7 @@ def _metal(rng, f0, dur, ratios=(1, 2.32, 4.25, 6.63), taus=(0.4, 0.2, 0.12, 0.0
     t = t_axis(dur)
     x = np.zeros_like(t)
     for r, tau in zip(ratios, taus):
-        x += np.sin(2 * np.pi * f0 * r * _jit(rng, 1, 0.01) * t + rng.uniform(0, 6)) * np.exp(-t / tau) / r ** 0.4
+        x += np.sin(2 * np.pi * f0 * r * _jit(rng, 1, 0.01) * t + rng.uniform(0, 6)) * np.exp(-t / tau) / r**0.4
     return (x + hp(white(len(t), rng), 3000) * expdec(len(t), 0.002) * 0.6).astype(np.float32)
 
 
@@ -112,7 +114,11 @@ def _metal(rng, f0, dur, ratios=(1, 2.32, 4.25, 6.63), taus=(0.4, 0.2, 0.12, 0.0
 def footstep(rng, surface="wood", run=False, idx=0, **_):
     k = 1.25 if run else 1.0
     if surface == "wood":
-        heel = S(_burst(rng, 0.09, 140, 2600, 0.018), _thump(rng, _jit(rng, 95), 0.1, 0.03) * 0.8, reson(_burst(rng, 0.08, 150, 900, 0.03), _jit(rng, 300), 6) * 0.8)
+        heel = S(
+            _burst(rng, 0.09, 140, 2600, 0.018),
+            _thump(rng, _jit(rng, 95), 0.1, 0.03) * 0.8,
+            reson(_burst(rng, 0.08, 150, 900, 0.03), _jit(rng, 300), 6) * 0.8,
+        )
     elif surface == "tile":
         heel = S(_burst(rng, 0.06, 900, 7000, 0.007) * 1.2, _thump(rng, _jit(rng, 120), 0.08, 0.02) * 0.6)
     elif surface == "concrete":
@@ -120,7 +126,7 @@ def footstep(rng, surface="wood", run=False, idx=0, **_):
         grit = np.zeros(_n(0.08), np.float32)
         for _ in range(12):
             a = int(rng.uniform(0, 0.06) * SR)
-            grit[a:a + 40] += hp(white(40, rng), 3000) * rng.uniform(0.1, 0.3)
+            grit[a : a + 40] += hp(white(40, rng), 3000) * rng.uniform(0.1, 0.3)
         heel = _mix((0, heel), (0.005, grit))
     elif surface == "grass":
         n = _n(0.16)
@@ -132,7 +138,7 @@ def footstep(rng, surface="wood", run=False, idx=0, **_):
         for _ in range(45):
             a = int(rng.uniform(0, 0.1) * SR)
             g = bp(white(60, rng), 1500, 8000) * rng.uniform(0.2, 1.0)
-            heel[a:a + 60] += g[: max(0, min(60, n - a))]
+            heel[a : a + 60] += g[: max(0, min(60, n - a))]
         heel *= expdec(n, 0.06)
     else:  # wet
         heel = S(_thump(rng, 90, 0.09, 0.025) * 0.7, _burst(rng, 0.16, 900, 6000, 0.045) * 1.3)
@@ -227,7 +233,7 @@ def sniff(rng, **_):
 def sob_catch(rng, **_):
     parts = []
     t = 0.0
-    for i in range(int(rng.integers(3, 5))):
+    for _i in range(int(rng.integers(3, 5))):
         parts.append((t, _breath(rng, rng.uniform(0.09, 0.13), 900, 4200, True, shaky=0.6) * rng.uniform(0.7, 1.0)))
         t += rng.uniform(0.13, 0.17)
     parts.append((t + 0.05, _breath(rng, 0.8, 300, 2200, False, shaky=0.5) * 0.8))
@@ -236,7 +242,9 @@ def sob_catch(rng, **_):
 
 @sound("sob", -7)
 def sob(rng, **_):
-    return _norm(_mix((0, _breath(rng, 0.8, 800, 4000, True, shaky=0.8)), (0.85, _breath(rng, 1.0, 300, 2400, False, shaky=0.6))), 0.35)
+    return _norm(
+        _mix((0, _breath(rng, 0.8, 800, 4000, True, shaky=0.8)), (0.85, _breath(rng, 1.0, 300, 2400, False, shaky=0.6))), 0.35
+    )
 
 
 @sound("cough", -5)
@@ -364,7 +372,7 @@ def _crinkle(rng, dur, f1=1800, density=900):
     for _ in range(k):
         a = int(rng.uniform(0, dur - 0.006) * SR)
         ln = int(rng.uniform(0.001, 0.005) * SR)
-        x[a:a + ln] += white(ln, rng) * rng.uniform(0.1, 1.0) * env[a]
+        x[a : a + ln] += white(ln, rng) * rng.uniform(0.1, 1.0) * env[a]
     return hp(x, f1)
 
 
@@ -423,7 +431,10 @@ def ring_drop(rng, **_):
 
 @sound("keys", -8)
 def keys(rng, **_):
-    parts = [(rng.uniform(0, 0.3), _metal(rng, rng.uniform(2500, 5200), 0.25, taus=(0.12, 0.08, 0.05, 0.03)) * rng.uniform(0.3, 1)) for _ in range(10)]
+    parts = [
+        (rng.uniform(0, 0.3), _metal(rng, rng.uniform(2500, 5200), 0.25, taus=(0.12, 0.08, 0.05, 0.03)) * rng.uniform(0.3, 1))
+        for _ in range(10)
+    ]
     return _norm(_mix(*parts), 0.35)
 
 
@@ -464,20 +475,34 @@ def cup_down(rng, **_):
 def glass_break(rng, **_):
     parts = [(0, _burst(rng, 0.25, 1500, 12000, 0.05) * 1.2), (0, _thump(rng, 120, 0.1, 0.02) * 0.6)]
     for _ in range(40):
-        parts.append((rng.uniform(0.0, 0.7) ** 1.6, _metal(rng, rng.uniform(3000, 9000), 0.2, taus=(0.06, 0.04, 0.02, 0.015)) * rng.uniform(0.1, 0.6)))
+        parts.append(
+            (
+                rng.uniform(0.0, 0.7) ** 1.6,
+                _metal(rng, rng.uniform(3000, 9000), 0.2, taus=(0.06, 0.04, 0.02, 0.015)) * rng.uniform(0.1, 0.6),
+            )
+        )
     return _norm(_mix(*parts), 0.7)
 
 
 @sound("chair_scrape", -6)
 def chair_scrape(rng, **_):
-    return _norm(S(_creak(rng, 0.55, 130, 190, (600, 1300, 2600), 5, 0.4), bp(white(_n(0.55), rng), 300, 1500) * adsr(_n(0.55), 0.05, 0.1, 0.8, 0.1) * 0.15), 0.45)
+    return _norm(
+        S(
+            _creak(rng, 0.55, 130, 190, (600, 1300, 2600), 5, 0.4),
+            bp(white(_n(0.55), rng), 300, 1500) * adsr(_n(0.55), 0.05, 0.1, 0.8, 0.1) * 0.15,
+        ),
+        0.45,
+    )
 
 
 @sound("knock_one", -2)
 def knock_one(rng, **_):
     t = t_axis(0.25)
-    x = (np.sin(2 * np.pi * _jit(rng, 180, 0.05) * t) * np.exp(-t / 0.07) + 0.6 * np.sin(2 * np.pi * _jit(rng, 420, 0.05) * t) * np.exp(-t / 0.035)
-         + 0.35 * np.sin(2 * np.pi * _jit(rng, 960, 0.05) * t) * np.exp(-t / 0.02))
+    x = (
+        np.sin(2 * np.pi * _jit(rng, 180, 0.05) * t) * np.exp(-t / 0.07)
+        + 0.6 * np.sin(2 * np.pi * _jit(rng, 420, 0.05) * t) * np.exp(-t / 0.035)
+        + 0.35 * np.sin(2 * np.pi * _jit(rng, 960, 0.05) * t) * np.exp(-t / 0.02)
+    )
     x = S(x.astype(np.float32), _burst(rng, 0.02, 800, 5000, 0.003) * 0.6)
     return _norm(x, 0.7 * _jit(rng, 1, 0.1))
 
@@ -489,7 +514,9 @@ def door_knock(rng, **_):
 
 @sound("clock_tick", -12)
 def clock_tick(rng, n=4, **_):
-    return _norm(_mix(*[(i * 1.0, S(_burst(rng, 0.02, 2000, 6000, 0.002), _tone(3200, 0.02, tau=0.004) * 0.3)) for i in range(n)]), 0.3)
+    return _norm(
+        _mix(*[(i * 1.0, S(_burst(rng, 0.02, 2000, 6000, 0.002), _tone(3200, 0.02, tau=0.004) * 0.3)) for i in range(n)]), 0.3
+    )
 
 
 @sound("bag_zip", -8)
@@ -514,7 +541,10 @@ def light_switch(rng, **_):
 # ------------------------------------------------------------------ doors
 @sound("door_open", -4)
 def door_open(rng, **_):
-    latch = _mix((0, _metal(rng, 2600, 0.08, taus=(0.03, 0.02, 0.01, 0.01))), (0.07, _metal(rng, 2300, 0.08, taus=(0.03, 0.02, 0.01, 0.01)) * 0.7))
+    latch = _mix(
+        (0, _metal(rng, 2600, 0.08, taus=(0.03, 0.02, 0.01, 0.01))),
+        (0.07, _metal(rng, 2300, 0.08, taus=(0.03, 0.02, 0.01, 0.01)) * 0.7),
+    )
     hinge = _creak(rng, 0.85, 380, 230, (900, 1800, 3100), 10) * 0.7
     air = bp(white(_n(0.8), rng), 200, 900) * adsr(_n(0.8), 0.3, 0.1, 0.6, 0.3) * 0.15
     return _norm(_mix((0, latch * 0.6), (0.08, hinge), (0.1, air)), 0.5)
@@ -530,7 +560,12 @@ def door_close(rng, **_):
 @sound("door_slam", 0)
 def door_slam(rng, **_):
     th = S(_thump(rng, 85, 0.4, 0.1) * 1.3, lp(white(_n(0.4), rng), 1400) * expdec(_n(0.4), 0.05))
-    rattle = _mix(*[(0.04 + i * 0.035, _metal(rng, rng.uniform(1500, 3000), 0.08, taus=(0.03, 0.02, 0.01, 0.01)) * (0.5 - i * 0.07)) for i in range(6)])
+    rattle = _mix(
+        *[
+            (0.04 + i * 0.035, _metal(rng, rng.uniform(1500, 3000), 0.08, taus=(0.03, 0.02, 0.01, 0.01)) * (0.5 - i * 0.07))
+            for i in range(6)
+        ]
+    )
     return _norm(_mix((0, th), (0, rattle * 0.5)), 0.9)
 
 
@@ -561,7 +596,7 @@ def car_pass(rng, dir="right", dur=3.4, **_):
     t = t_axis(dur + 0.6)
     tc = dur * 0.5
     x = (t - tc) / 0.55
-    amp = 1 / (1 + x ** 2)
+    amp = 1 / (1 + x**2)
     dop = 1 + 0.06 * -np.tanh(x * 1.6)
     f0 = 52 * dop
     ph = 2 * np.pi * np.cumsum(f0) / SR
@@ -588,7 +623,9 @@ def bird(rng, **_):
         d = rng.uniform(0.06, 0.12)
         tt = t_axis(d)
         f = rng.uniform(3000, 4800) + rng.uniform(800, 1800) * np.sin(np.pi * tt / d)
-        parts.append((i * rng.uniform(0.13, 0.2), (np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * tt / d)).astype(np.float32)))
+        parts.append(
+            (i * rng.uniform(0.13, 0.2), (np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * tt / d)).astype(np.float32))
+        )
     return _norm(_mix(*parts), 0.25)
 
 
@@ -619,17 +656,19 @@ def _train(rng, speed_fn, dur, horn_at=None, brake=False, pan0=0.7, pan1=-0.7):
         for off in (0, int(0.09 * SR / max(0.3, v[i]))):
             j = i + off
             if j + 600 < len(t):
-                clk[j:j + 600] += S(_thump(rng, 70, 600 / SR, 0.03), _burst(rng, 600 / SR, 400, 3000, 0.008) * 0.4)[:600] * v[i]
+                clk[j : j + 600] += S(_thump(rng, 70, 600 / SR, 0.03), _burst(rng, 600 / SR, 400, 3000, 0.008) * 0.4)[:600] * v[i]
     x = rumble * 0.8 + hiss + clk * 0.7
     if brake:
         s0 = int((dur - 2.5) * SR)
         bt = t[s0:] - t[s0]
-        sq = np.sin(2 * np.pi * np.cumsum(2900 + 120 * np.sin(2 * np.pi * 6 * bt)) / SR) * adsr(len(bt), 0.4, 0.3, 0.6, 0.8) * 0.15
+        sq = (
+            np.sin(2 * np.pi * np.cumsum(2900 + 120 * np.sin(2 * np.pi * 6 * bt)) / SR) * adsr(len(bt), 0.4, 0.3, 0.6, 0.8) * 0.15
+        )
         x[s0:] += sq.astype(np.float32)
     if horn_at is not None:
         h = train_horn(rng) * 0.8
         a = int(horn_at * SR)
-        x[a:a + len(h)] += h[: max(0, len(x) - a)]
+        x[a : a + len(h)] += h[: max(0, len(x) - a)]
     pan = np.linspace(pan0, pan1, len(t))
     th = (pan + 1) * np.pi / 4
     st = np.stack([x * np.cos(th), x * np.sin(th)], 1) * 1.414
@@ -665,7 +704,7 @@ def whoosh(rng, **_):
     n = _n(dur)
     tt = t_axis(dur)
     out = []
-    for ch in range(2):
+    for _ch in range(2):
         x = white(n, rng)
         y = np.zeros(n, np.float32)
         steps = 24

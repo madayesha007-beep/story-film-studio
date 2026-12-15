@@ -1,6 +1,7 @@
 """A/B/C YouTube thumbnails in one house style:
 huge two-line headline (one key word in the selected colour, black stroke), close-up of the glowing
 protagonist, and a phone-UI card (voicemail / message / call / note) bottom-right."""
+
 from __future__ import annotations
 
 import copy
@@ -95,8 +96,9 @@ def headline(img, text, key, ink, lang="en"):
     y = 22
     for ln in lines:
         ws = ln.split()
-        parts = [(w + (" " if i < len(ws) - 1 else ""), ink if w.strip("?!.,") in keys else (255, 255, 255))
-                 for i, w in enumerate(ws)]
+        parts = [
+            (w + (" " if i < len(ws) - 1 else ""), ink if w.strip("?!.,") in keys else (255, 255, 255)) for i, w in enumerate(ws)
+        ]
         draw.draw_rich_line(img, parts, f, W / 2, y, stroke=max(7, size // 15))
         y += f.size * 1.0
 

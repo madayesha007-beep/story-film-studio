@@ -1,0 +1,22 @@
+[project]
+name = "story-film-studio"
+version = "1.0.0"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 130
+target-version = "py310"
+extend-exclude = ["build", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E741", "B008", "B023", "B904", "B905", "E731", "E743", "UP031", "UP028"]
+
+[tool.ruff.lint.per-file-ignores]
+"packaging/studio.spec" = ["F821"]
+"tests/*" = ["E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: needs the voice model and renders video (run with -m slow)"]
+addopts = "-m 'not slow'"

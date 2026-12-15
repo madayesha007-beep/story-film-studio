@@ -1,4 +1,5 @@
 """Everything the window (ui/app.js) can call: window.pywebview.api.<method>(...) -> Promise."""
+
 from __future__ import annotations
 
 import base64
@@ -10,7 +11,10 @@ from pathlib import Path
 
 from engine.common import KOKORO_MODEL, KOKORO_URL, KOKORO_VOICES, FilmError, parse_colors
 
-from . import __version__, APP_NAME, settings as cfg, templates as tpl, updater, workflow as wf
+from . import APP_NAME, __version__, updater
+from . import settings as cfg
+from . import templates as tpl
+from . import workflow as wf
 from .jobs import JobManager
 from .paths import LOGS
 
@@ -49,9 +53,15 @@ class Api:
 
     # ---------------------------------------------------------- app
     def bootstrap(self):
-        return _ok(app=APP_NAME, version=__version__, settings=cfg.public(self._settings),
-                   templates=tpl.list_all(), projects=wf.list_projects(self._projects_dir()),
-                   voice_ready=KOKORO_MODEL.exists() and KOKORO_VOICES.exists(), busy=self._jobs.busy())
+        return _ok(
+            app=APP_NAME,
+            version=__version__,
+            settings=cfg.public(self._settings),
+            templates=tpl.list_all(),
+            projects=wf.list_projects(self._projects_dir()),
+            voice_ready=KOKORO_MODEL.exists() and KOKORO_VOICES.exists(),
+            busy=self._jobs.busy(),
+        )
 
     def _projects_dir(self):
         d = Path(self._settings["projects_dir"])
@@ -82,10 +92,11 @@ class Api:
     def test_key(self):
         def run(job):
             from .llm import Claude
+
             c = Claude(self._settings)
-            reply = c.ask("You are a connection test.", "Reply with the single word: ready", effort="low",
-                          max_tokens=2000)
+            reply = c.ask("You are a connection test.", "Reply with the single word: ready", effort="low", max_tokens=2000)
             return {"reply": reply[:40]}
+
         return self._start("test_key", None, run)
 
     # ---------------------------------------------------------- jobs
@@ -109,6 +120,7 @@ class Api:
     def install_voice(self):
         def run(job):
             import urllib.request
+
             KOKORO_MODEL.parent.mkdir(parents=True, exist_ok=True)
             files = [p for p in (KOKORO_MODEL, KOKORO_VOICES) if not (p.exists() and p.stat().st_size > 1_000_000)]
             for i, path in enumerate(files):
@@ -132,6 +144,7 @@ class Api:
                 tmp.replace(path)
             job.log("Voice model ready.")
             return {"ready": True}
+
         return self._start("install_voice", None, run)
 
     # ---------------------------------------------------------- projects
@@ -164,7 +177,9 @@ class Api:
     def choose(self, pid, values: dict):
         """Save idea / color / minutes / ending / language / vertical."""
         try:
-            allowed = {k: v for k, v in values.items() if k in ("idea", "color", "minutes", "ending", "language", "vertical", "title")}
+            allowed = {
+                k: v for k, v in values.items() if k in ("idea", "color", "minutes", "ending", "language", "vertical", "title")
+            }
             return _ok(project=wf.set_choice(self._p(pid), **allowed))
         except Exception as e:
             return _err(e)
@@ -226,9 +241,16 @@ class Api:
             qc = json.loads((out / "qc_report.json").read_text()) if (out / "qc_report.json").exists() else None
             thumbs = [_img(out / "thumbnails" / f"{n}.jpg") for n in "ABC"]
             sheet = next(iter(out.glob("*_Upload_Sheet.docx")), None) if out.exists() else None
-            return _ok(meta=parts, qc=qc, preview=_img(out / "preview.jpg"), thumbs=[t for t in thumbs if t],
-                       thumbnail=_img(out / "thumbnail.jpg"), sheet=str(sheet) if sheet else None,
-                       files=p.public()["files"], folder=str(out))
+            return _ok(
+                meta=parts,
+                qc=qc,
+                preview=_img(out / "preview.jpg"),
+                thumbs=[t for t in thumbs if t],
+                thumbnail=_img(out / "thumbnail.jpg"),
+                sheet=str(sheet) if sheet else None,
+                files=p.public()["files"],
+                folder=str(out),
+            )
         except Exception as e:
             return _err(e)
 
@@ -236,9 +258,14 @@ class Api:
         try:
             p = self._p(pid)
             out = p.dir / "out"
-            target = {"folder": out if out.exists() else p.dir, "story": out / "story.mp4",
-                      "vertical": out / "story_vertical.mp4", "sheet": next(iter(out.glob("*_Upload_Sheet.docx")), out),
-                      "thumbnails": out / "thumbnails", "project": p.dir}.get(what, p.dir)
+            target = {
+                "folder": out if out.exists() else p.dir,
+                "story": out / "story.mp4",
+                "vertical": out / "story_vertical.mp4",
+                "sheet": next(iter(out.glob("*_Upload_Sheet.docx")), out),
+                "thumbnails": out / "thumbnails",
+                "project": p.dir,
+            }.get(what, p.dir)
             _open(target)
             return _ok()
         except Exception as e:
@@ -255,8 +282,15 @@ class Api:
     def template_detail(self, tid):
         try:
             t = tpl.Template(tid)
-            return _ok(template={"id": t.id, "meta": t.meta, "builtin": t.builtin, "path": str(t.dir),
-                                 "prompts": {k: t.prompt(k) for k in tpl.PROMPT_KEYS}})
+            return _ok(
+                template={
+                    "id": t.id,
+                    "meta": t.meta,
+                    "builtin": t.builtin,
+                    "path": str(t.dir),
+                    "prompts": {k: t.prompt(k) for k in tpl.PROMPT_KEYS},
+                }
+            )
         except Exception as e:
             return _err(e)
 
@@ -293,6 +327,7 @@ class Api:
     def import_template(self):
         try:
             import webview
+
             res = self._window.create_file_dialog(webview.OPEN_DIALOG, file_types=("Template (*.zip)",))
             if not res:
                 return _ok(cancelled=True)
@@ -304,6 +339,7 @@ class Api:
     def export_template(self, tid):
         try:
             import webview
+
             res = self._window.create_file_dialog(webview.SAVE_DIALOG, save_filename=f"{tid}.zip")
             if not res:
                 return _ok(cancelled=True)
@@ -338,11 +374,13 @@ class Api:
             if self._window and os.name == "nt":
                 self._window.destroy()
             return {"installer": path}
+
         return self._start("update", None, run)
 
     def pick_folder(self):
         try:
             import webview
+
             res = self._window.create_file_dialog(webview.FOLDER_DIALOG)
             return _ok(path=res[0] if res else None)
         except Exception as e:

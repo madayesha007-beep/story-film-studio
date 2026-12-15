@@ -1,4 +1,5 @@
 """Environmental beds per set, light (day/night) and weather. Clock ticks follow the visible clock."""
+
 from __future__ import annotations
 
 import math
@@ -14,7 +15,7 @@ NIGHT = {"cold", "night"}
 def _crickets(n, rng, density=1.0):
     t = np.arange(n, dtype=np.float32) / SR
     out = np.zeros(n, np.float32)
-    for v in range(3):
+    for _v in range(3):
         f = rng.uniform(4200, 5200)
         rate = rng.uniform(0.7, 1.3)
         carrier = np.sin(2 * np.pi * f * t)
@@ -40,7 +41,7 @@ def _birds(n, rng):
             ch = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * tt / d)
             a = int((t + k * rng.uniform(0.12, 0.2)) * SR)
             if a + m < n:
-                out[a:a + m] += ch.astype(np.float32) * rng.uniform(0.15, 0.4)
+                out[a : a + m] += ch.astype(np.float32) * rng.uniform(0.15, 0.4)
     return out
 
 
@@ -57,14 +58,14 @@ def _rain(n, rng, indoor=False, heavy=False):
     k = int(n / SR * (60 if not indoor else 12))
     for _ in range(k):
         a = int(rng.uniform(0, n - 400))
-        drops[a:a + 400] += bp(white(400, rng), 1500, 6000) * np.exp(-np.arange(400) / 60) * rng.uniform(0.2, 1.0)
+        drops[a : a + 400] += bp(white(400, rng), 1500, 6000) * np.exp(-np.arange(400) / 60) * rng.uniform(0.2, 1.0)
     return r * 0.6 + (lp(drops, 2500) if indoor else drops) * 0.5
 
 
 def _murmur(n, rng):
     x = pink(n, rng)
     out = np.zeros(n, np.float32)
-    for v in range(5):
+    for _v in range(5):
         syl = smooth_rand(n, rng.uniform(3, 6), rng) ** 3
         out += bp(x * syl, rng.uniform(250, 400), rng.uniform(1500, 3000))
     return out * 0.6
@@ -83,7 +84,7 @@ def bed(setname, light, weather, dur, seed):
     for ch in range(2):
         rng = np.random.default_rng(seed + ch * 7919)
         night = light in NIGHT
-        x = lp(brown(n, rng), 300) * 0.25          # base room/air tone
+        x = lp(brown(n, rng), 300) * 0.25  # base room/air tone
         if setname in ("park", "grave", "house"):
             x += _wind(n, rng, 0.5 if setname != "grave" else 0.8)
             x += _crickets(n, rng) * 0.35 if night else _birds(n, rng) * 0.9
@@ -101,12 +102,15 @@ def bed(setname, light, weather, dur, seed):
             x += lp(brown(n, rng), 150) * 0.8 + _murmur(n, rng) * 0.15
         if weather in ("rain", "heavy_rain"):
             from .sets import SETS
-            x += _rain(n, rng, indoor=not SETS[setname].exterior, heavy=weather == "heavy_rain") * (1.6 if weather == "heavy_rain" else 1.0)
+
+            x += _rain(n, rng, indoor=not SETS[setname].exterior, heavy=weather == "heavy_rain") * (
+                1.6 if weather == "heavy_rain" else 1.0
+            )
         elif weather in ("snow", "leaves", "fog"):
             x += _wind(n, rng, 0.6)
         chans.append(x)
     st = np.stack(chans, 1).astype(np.float32)
-    rms = float(np.sqrt(np.mean(st ** 2))) or 1.0
+    rms = float(np.sqrt(np.mean(st**2))) or 1.0
     return st * (0.02 / rms)
 
 
@@ -119,6 +123,7 @@ def render(plan, total_samples):
     out = np.zeros((total_samples, 2), np.float32)
     from .dsp import place
     from .sfx import render as sfx_render
+
     for i, a in enumerate(plan["ambience"]):
         t0, t1 = a["t0"] - 0.4, a["t1"] + 0.4
         x = bed(a["set"], a["light"], a["weather"], t1 - t0, stable_seed("amb", i, a["set"]))

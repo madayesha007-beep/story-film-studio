@@ -1,4 +1,5 @@
 """Anti-aliased drawing: stickmen, glow, props/items and text."""
+
 from __future__ import annotations
 
 import math
@@ -30,14 +31,18 @@ class Cam:
 def _bbox(points, pad):
     xs = [p[0] for p in points]
     ys = [p[1] for p in points]
-    return (int(math.floor(min(xs) - pad)), int(math.floor(min(ys) - pad)),
-            int(math.ceil(max(xs) + pad)), int(math.ceil(max(ys) + pad)))
+    return (
+        int(math.floor(min(xs) - pad)),
+        int(math.floor(min(ys) - pad)),
+        int(math.ceil(max(xs) + pad)),
+        int(math.ceil(max(ys) + pad)),
+    )
 
 
 def _round_line(d, pts, w, fill=255):
     d.line(pts, fill=fill, width=max(1, int(round(w))), joint="curve")
     r = w / 2
-    for (x, y) in pts:
+    for x, y in pts:
         d.ellipse((x - r, y - r, x + r, y + r), fill=fill)
 
 
@@ -56,11 +61,15 @@ def stick_shapes(d, P, lw, head_r, markers, fsign, ground_y, cut=0, u=None):
     tux, tuy = _unit(neck[0] - hip[0], neck[1] - hip[1])
     # markers drawn behind the body
     if "long_hair" in markers:
-        for k, off in ((0.0, 0.0), (0.32, 0.25)):
-            a = (head[0] - fwx * head_r * (0.55 + off * 0.3) + upx * head_r * 0.55,
-                 head[1] - fwy * head_r * (0.55 + off * 0.3) + upy * head_r * 0.55)
-            b = (head[0] - fwx * head_r * (1.05 - off) - upx * head_r * (1.55 - off),
-                 head[1] - fwy * head_r * (1.05 - off) - upy * head_r * (1.55 - off))
+        for _k, off in ((0.0, 0.0), (0.32, 0.25)):
+            a = (
+                head[0] - fwx * head_r * (0.55 + off * 0.3) + upx * head_r * 0.55,
+                head[1] - fwy * head_r * (0.55 + off * 0.3) + upy * head_r * 0.55,
+            )
+            b = (
+                head[0] - fwx * head_r * (1.05 - off) - upx * head_r * (1.55 - off),
+                head[1] - fwy * head_r * (1.05 - off) - upy * head_r * (1.55 - off),
+            )
             mid = ((a[0] + b[0]) / 2 - fwx * head_r * 0.35, (a[1] + b[1]) / 2 - fwy * head_r * 0.35)
             _round_line(d, [a, mid, b], lw * 0.85)
     if "dress" in markers:
@@ -69,8 +78,10 @@ def stick_shapes(d, P, lw, head_r, markers, fsign, ground_y, cut=0, u=None):
         hem_c = (hip[0] + dn[0] * u * 5.2, hip[1] + dn[1] * u * 5.2)
         side = (-dn[1], dn[0])
         hw = u * 2.7
-        d.polygon([waist, (hem_c[0] + side[0] * hw, hem_c[1] + side[1] * hw),
-                   (hem_c[0] - side[0] * hw, hem_c[1] - side[1] * hw)], fill=255)
+        d.polygon(
+            [waist, (hem_c[0] + side[0] * hw, hem_c[1] + side[1] * hw), (hem_c[0] - side[0] * hw, hem_c[1] - side[1] * hw)],
+            fill=255,
+        )
     # skeleton
     _round_line(d, [hip, neck, head], lw)
     for s in ("F", "B"):
@@ -87,8 +98,15 @@ def stick_shapes(d, P, lw, head_r, markers, fsign, ground_y, cut=0, u=None):
         side = (-tuy, tux)
         mid = (neck[0] - tux * u * 3.4, neck[1] - tuy * u * 3.4)
         w = u * 0.95
-        d.polygon([top, (mid[0] + side[0] * w + fwx * w * 0.6, mid[1] + side[1] * w + fwy * w * 0.6), bot,
-                   (mid[0] - side[0] * w + fwx * w * 0.6, mid[1] - side[1] * w + fwy * w * 0.6)], fill=255)
+        d.polygon(
+            [
+                top,
+                (mid[0] + side[0] * w + fwx * w * 0.6, mid[1] + side[1] * w + fwy * w * 0.6),
+                bot,
+                (mid[0] - side[0] * w + fwx * w * 0.6, mid[1] - side[1] * w + fwy * w * 0.6),
+            ],
+            fill=255,
+        )
         _round_line(d, [top, bot], max(1.0, lw * 0.18), fill=cut)
     if "cap" in markers:
         r = head_r * 1.08
@@ -98,8 +116,12 @@ def stick_shapes(d, P, lw, head_r, markers, fsign, ground_y, cut=0, u=None):
         b0 = (cx - fwx * r * 0.9 + upx * 1, cy - fwy * r * 0.9 + upy * 1)
         b1 = (cx + fwx * r * 1.75, cy + fwy * r * 1.75)
         _round_line(d, [b0, b1], lw * 0.55)
-        _round_line(d, [(cx - fwx * r * 0.95, cy - fwy * r * 0.95), (cx + fwx * r * 0.95, cy + fwy * r * 0.95)],
-                    max(1.0, lw * 0.2), fill=cut)
+        _round_line(
+            d,
+            [(cx - fwx * r * 0.95, cy - fwy * r * 0.95), (cx + fwx * r * 0.95, cy + fwy * r * 0.95)],
+            max(1.0, lw * 0.2),
+            fill=cut,
+        )
     if "bun" in markers:
         bc = (head[0] + upx * head_r * 0.95 - fwx * head_r * 0.55, head[1] + upy * head_r * 0.95 - fwy * head_r * 0.55)
         rb = head_r * 0.46
@@ -113,8 +135,12 @@ def stick_shapes(d, P, lw, head_r, markers, fsign, ground_y, cut=0, u=None):
         gc = (head[0] + fwx * head_r * 0.5 + upx * head_r * 0.12, head[1] + fwy * head_r * 0.5 + upy * head_r * 0.12)
         rg = head_r * 0.3
         d.ellipse((gc[0] - rg, gc[1] - rg, gc[0] + rg, gc[1] + rg), outline=cut, width=max(1, int(lw * 0.2)))
-        _round_line(d, [(gc[0] - fwx * rg, gc[1] - fwy * rg), (head[0] - fwx * head_r * 0.35, head[1] - fwy * head_r * 0.35)],
-                    max(1.0, lw * 0.16), fill=cut)
+        _round_line(
+            d,
+            [(gc[0] - fwx * rg, gc[1] - fwy * rg), (head[0] - fwx * head_r * 0.35, head[1] - fwy * head_r * 0.35)],
+            max(1.0, lw * 0.16),
+            fill=cut,
+        )
     if "beard" in markers:
         bc = (head[0] + fwx * head_r * 0.35 - upx * head_r * 0.7, head[1] + fwy * head_r * 0.35 - upy * head_r * 0.7)
         rb = head_r * 0.5
@@ -136,6 +162,7 @@ def actor_mask(pts, cam, scale, markers, fsign, surface, ss=3, lw_mul=1.0):
     def P(name):
         x, y = scr[name]
         return ((x - x0) * ss, (y - y0) * ss)
+
     stick_shapes(d, P, lw * ss, hr * ss, markers, fsign, (gy - y0) * ss, u=lw / lw_mul * ss)
     if ss > 1:
         im = im.reduce(ss)
@@ -195,6 +222,7 @@ def glow(frame, pts, cam, scale, markers, fsign, surface, color, amount, opacity
         frame.paste(tuple(color[0]), box, mix.resize(size, Image.BILINEAR))
         return
     from PIL import ImageChops
+
     m2 = ImageChops.lighter(mix, mix2).resize(size, Image.BILINEAR)
     frame.paste(color, box, m2)
 
@@ -202,8 +230,12 @@ def glow(frame, pts, cam, scale, markers, fsign, surface, color, amount, opacity
 # ---------------------------------------------------------------- generic AA shapes
 def aa_shape(frame, bbox, draw_fn, color, ss=3, opacity=1.0):
     """draw_fn(d, P, k): P maps screen coords -> local supersampled coords, k = ss."""
-    x0, y0, x1, y1 = (int(math.floor(bbox[0])) - 2, int(math.floor(bbox[1])) - 2,
-                      int(math.ceil(bbox[2])) + 2, int(math.ceil(bbox[3])) + 2)
+    x0, y0, x1, y1 = (
+        int(math.floor(bbox[0])) - 2,
+        int(math.floor(bbox[1])) - 2,
+        int(math.ceil(bbox[2])) + 2,
+        int(math.ceil(bbox[3])) + 2,
+    )
     if x1 <= 0 or y1 <= 0 or x0 >= frame.width or y0 >= frame.height:
         return
     w, h = max(2, x1 - x0), max(2, y1 - y0)
@@ -215,16 +247,32 @@ def aa_shape(frame, bbox, draw_fn, color, ss=3, opacity=1.0):
 
 
 HEART_ITEMS = {"letter", "ring", "photo", "flowers", "gift", "teddy"}
-ITEM_TYPES = sorted(HEART_ITEMS | {"phone", "cash", "bills", "suitcase", "candle", "cup", "keys",
-                                   "umbrella", "bag", "ball", "medicine"})
+ITEM_TYPES = sorted(
+    HEART_ITEMS | {"phone", "cash", "bills", "suitcase", "candle", "cup", "keys", "umbrella", "bag", "ball", "medicine"}
+)
 
 
 def item_size(kind):
     """(width, height) in world px, drawn with bottom-centre at the anchor point."""
-    return {"letter": (46, 32), "ring": (22, 24), "photo": (42, 54), "flowers": (40, 70),
-            "gift": (42, 40), "teddy": (40, 46), "phone": (20, 36), "cash": (52, 20), "bills": (50, 22),
-            "suitcase": (74, 56), "candle": (16, 60), "cup": (26, 28), "keys": (24, 22),
-            "umbrella": (150, 140), "bag": (44, 40), "ball": (34, 34), "medicine": (20, 32)}.get(kind, (30, 30))
+    return {
+        "letter": (46, 32),
+        "ring": (22, 24),
+        "photo": (42, 54),
+        "flowers": (40, 70),
+        "gift": (42, 40),
+        "teddy": (40, 46),
+        "phone": (20, 36),
+        "cash": (52, 20),
+        "bills": (50, 22),
+        "suitcase": (74, 56),
+        "candle": (16, 60),
+        "cup": (26, 28),
+        "keys": (24, 22),
+        "umbrella": (150, 140),
+        "bag": (44, 40),
+        "ball": (34, 34),
+        "medicine": (20, 32),
+    }.get(kind, (30, 30))
 
 
 def draw_item(frame, cam, kind, x, y, heart_rgb, opacity=1.0, held=False, lit=0.0, shake=0.0, t=0.0, fsign=1):
@@ -247,21 +295,28 @@ def draw_item(frame, cam, kind, x, y, heart_rgb, opacity=1.0, held=False, lit=0.
         d.rounded_rectangle((a[0], a[1], b[0], b[1]), radius=r * k, fill=fill, outline=outline, width=int(width * k))
 
     if kind == "letter":
+
         def f(d, P, k):
             rect(d, P, k, sx0, sy0, sx1, sy1, fill=255, r=lw * 0.5)
             m = P((sx0 + sx1) / 2, sy0 + (sy1 - sy0) * 0.55)
             d.line([P(sx0 + lw, sy0 + lw), m, P(sx1 - lw, sy0 + lw)], fill=0, width=int(lw * 0.6 * k))
+
         aa_shape(frame, bb, f, col, opacity=opacity)
     elif kind == "ring":
+
         def f(d, P, k):
             c = P((sx0 + sx1) / 2, sy0 + (sy1 - sy0) * 0.6)
             r = (sx1 - sx0) * 0.42 * k
             d.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), outline=255, width=int(lw * 0.9 * k))
             g = P((sx0 + sx1) / 2, sy0 + (sy1 - sy0) * 0.08)
             gr = r * 0.42
-            d.polygon([(g[0], g[1] - gr), (g[0] + gr, g[1] + gr * 0.4), (g[0], g[1] + gr * 1.3), (g[0] - gr, g[1] + gr * 0.4)], fill=255)
+            d.polygon(
+                [(g[0], g[1] - gr), (g[0] + gr, g[1] + gr * 0.4), (g[0], g[1] + gr * 1.3), (g[0] - gr, g[1] + gr * 0.4)], fill=255
+            )
+
         aa_shape(frame, bb, f, col, opacity=opacity)
     elif kind == "photo":
+
         def f(d, P, k):
             rect(d, P, k, sx0, sy0, sx1, sy1, fill=255, r=lw * 0.3)
             rect(d, P, k, sx0 + lw * 1.3, sy0 + lw * 1.3, sx1 - lw * 1.3, sy1 - lw * 1.3, fill=0)
@@ -270,17 +325,21 @@ def draw_item(frame, cam, kind, x, y, heart_rgb, opacity=1.0, held=False, lit=0.
             r = (sx1 - sx0) * 0.11 * k
             for c in (hc, hc2):
                 d.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill=255)
+
         aa_shape(frame, bb, f, col, opacity=opacity)
     elif kind == "flowers":
+
         def f(d, P, k):
             base = P((sx0 + sx1) / 2, sy1)
-            for i, dx in enumerate((-0.32, 0.0, 0.3)):
+            for _i, dx in enumerate((-0.32, 0.0, 0.3)):
                 top = P((sx0 + sx1) / 2 + dx * (sx1 - sx0), sy0 + (sy1 - sy0) * (0.18 + 0.1 * abs(dx)))
                 d.line([base, top], fill=255, width=int(lw * 0.6 * k))
                 r = (sx1 - sx0) * 0.17 * k
                 d.ellipse((top[0] - r, top[1] - r, top[0] + r, top[1] + r), fill=255)
+
         aa_shape(frame, bb, f, col, opacity=opacity)
     elif kind == "gift":
+
         def f(d, P, k):
             rect(d, P, k, sx0, sy0 + (sy1 - sy0) * 0.2, sx1, sy1, fill=255, r=lw * 0.3)
             mx = (sx0 + sx1) / 2
@@ -289,41 +348,65 @@ def draw_item(frame, cam, kind, x, y, heart_rgb, opacity=1.0, held=False, lit=0.
             c = P(mx, sy0 + (sy1 - sy0) * 0.18)
             d.polygon([c, (c[0] - bw * k, c[1] - bw * 0.7 * k), (c[0] - bw * k, c[1] + bw * 0.2 * k)], fill=255)
             d.polygon([c, (c[0] + bw * k, c[1] - bw * 0.7 * k), (c[0] + bw * k, c[1] + bw * 0.2 * k)], fill=255)
+
         aa_shape(frame, bb, f, col, opacity=opacity)
     elif kind == "teddy":
+
         def f(d, P, k):
             cx = (sx0 + sx1) / 2
             hh = sy1 - sy0
-            for (px, py, rr) in ((0, 0.68, 0.36), (0, 0.32, 0.27), (-0.22, 0.12, 0.11), (0.22, 0.12, 0.11)):
+            for px, py, rr in ((0, 0.68, 0.36), (0, 0.32, 0.27), (-0.22, 0.12, 0.11), (0.22, 0.12, 0.11)):
                 c = P(cx + px * (sx1 - sx0), sy0 + py * hh)
                 r = rr * (sx1 - sx0) * k
                 d.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill=255)
+
         aa_shape(frame, bb, f, col, opacity=opacity)
     elif kind in ("phone", "medicine"):
+
         def f(d, P, k):
             rect(d, P, k, sx0, sy0, sx1, sy1, outline=255, width=lw * 0.8, r=lw)
+
         aa_shape(frame, bb, f, col, opacity=opacity)
         if kind == "phone" and lit > 0:
+
             def g(d, P, k):
                 rect(d, P, k, sx0 + lw, sy0 + lw, sx1 - lw, sy1 - lw, fill=255, r=lw * 0.5)
+
             aa_shape(frame, bb, g, (200, 225, 255), opacity=opacity * lit)
     elif kind in ("cash", "bills"):
+
         def f(d, P, k):
             for i in range(3):
                 o = i * lw * 1.1
-                rect(d, P, k, sx0 + o * 0.6, sy0 + o, sx1 + o * 0.3, sy1 - (2 - i) * lw * 0.4, outline=255, width=lw * 0.7, r=lw * 0.3)
+                rect(
+                    d,
+                    P,
+                    k,
+                    sx0 + o * 0.6,
+                    sy0 + o,
+                    sx1 + o * 0.3,
+                    sy1 - (2 - i) * lw * 0.4,
+                    outline=255,
+                    width=lw * 0.7,
+                    r=lw * 0.3,
+                )
+
         aa_shape(frame, bb, f, col, opacity=opacity)
     elif kind in ("suitcase", "bag"):
+
         def f(d, P, k):
             top = sy0 + (sy1 - sy0) * 0.2
             rect(d, P, k, sx0, top, sx1, sy1, outline=255, width=lw * 0.9, r=lw)
             mx = (sx0 + sx1) / 2
             hw = (sx1 - sx0) * 0.18
             d.line([P(mx - hw, top), P(mx - hw, sy0), P(mx + hw, sy0), P(mx + hw, top)], fill=255, width=int(lw * 0.8 * k))
+
         aa_shape(frame, bb, f, col, opacity=opacity)
     elif kind == "candle":
+
         def f(d, P, k):
             rect(d, P, k, sx0, sy0 + (sy1 - sy0) * 0.3, sx1, sy1, fill=255, r=lw * 0.3)
+
         aa_shape(frame, bb, f, col, opacity=opacity)
         fl = 1 + 0.12 * math.sin(t * 23) + 0.08 * math.sin(t * 37)
 
@@ -331,32 +414,41 @@ def draw_item(frame, cam, kind, x, y, heart_rgb, opacity=1.0, held=False, lit=0.
             c = P((sx0 + sx1) / 2, sy0 + (sy1 - sy0) * 0.16)
             r = (sx1 - sx0) * 0.38 * k
             d.ellipse((c[0] - r, c[1] - r * 1.9 * fl, c[0] + r, c[1] + r), fill=255)
+
         aa_shape(frame, bb, g, (255, 196, 110), opacity=opacity)
     elif kind == "cup":
+
         def f(d, P, k):
             rect(d, P, k, sx0, sy0, sx1 - (sx1 - sx0) * 0.25, sy1, outline=255, width=lw * 0.8, r=lw * 0.5)
             a = P(sx1 - (sx1 - sx0) * 0.28, sy0 + (sy1 - sy0) * 0.25)
             b = P(sx1, sy0 + (sy1 - sy0) * 0.7)
             d.arc((a[0] - (b[0] - a[0]), a[1], b[0], b[1]), -90, 90, fill=255, width=int(lw * 0.7 * k))
+
         aa_shape(frame, bb, f, col, opacity=opacity)
     elif kind == "keys":
+
         def f(d, P, k):
             c = P(sx0 + (sx1 - sx0) * 0.3, sy0 + (sy1 - sy0) * 0.35)
             r = (sx1 - sx0) * 0.25 * k
             d.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), outline=255, width=int(lw * 0.6 * k))
             d.line([c, P(sx1, sy1)], fill=255, width=int(lw * 0.8 * k))
+
         aa_shape(frame, bb, f, col, opacity=opacity)
     elif kind == "umbrella":
+
         def f(d, P, k):
             cx = (sx0 + sx1) / 2
             a, b = P(sx0, sy0), P(sx1, sy0 + (sy1 - sy0) * 0.7)
             d.pieslice((a[0], a[1], b[0], b[1] + (b[1] - a[1]) * 0.1), 180, 360, fill=255)
             d.line([P(cx, sy0 + (sy1 - sy0) * 0.3), P(cx, sy1)], fill=255, width=int(lw * 0.7 * k))
+
         aa_shape(frame, bb, f, col, opacity=opacity)
     elif kind == "ball":
+
         def f(d, P, k):
             a, b = P(sx0, sy0), P(sx1, sy1)
             d.ellipse((a[0], a[1], b[0], b[1]), outline=255, width=int(lw * 0.8 * k))
+
         aa_shape(frame, bb, f, col, opacity=opacity)
 
 
@@ -386,8 +478,9 @@ def draw_text_center(img, text, fnt, cx, y, fill=(255, 255, 255), stroke=0, stro
     if is_pair(fill):
         # solid two-colour text: optional dark stroke underneath, gradient fill on top. No glow.
         if stroke:
-            draw_text_center(img, text, fnt, cx, y, fill=stroke_fill, stroke=stroke, stroke_fill=stroke_fill,
-                             opacity=opacity, anchor=anchor)
+            draw_text_center(
+                img, text, fnt, cx, y, fill=stroke_fill, stroke=stroke, stroke_fill=stroke_fill, opacity=opacity, anchor=anchor
+            )
         tb = [int(math.floor(v)) for v in d.textbbox((cx, y), text, font=fnt, anchor=anchor)]
         w, h = tb[2] - tb[0] + 4, tb[3] - tb[1] + 4
         m = Image.new("L", (w, h), 0)
@@ -399,8 +492,15 @@ def draw_text_center(img, text, fnt, cx, y, fill=(255, 255, 255), stroke=0, stro
         return bbox
     w, h = bbox[2] - bbox[0] + 4, bbox[3] - bbox[1] + 4
     layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ImageDraw.Draw(layer).text((cx - bbox[0] + 2, y - bbox[1] + 2), text, font=fnt, fill=fill + (255,), anchor=anchor,
-                               stroke_width=stroke, stroke_fill=stroke_fill + (255,))
+    ImageDraw.Draw(layer).text(
+        (cx - bbox[0] + 2, y - bbox[1] + 2),
+        text,
+        font=fnt,
+        fill=fill + (255,),
+        anchor=anchor,
+        stroke_width=stroke,
+        stroke_fill=stroke_fill + (255,),
+    )
     a = layer.getchannel("A").point(lambda v: int(v * opacity))
     layer.putalpha(a)
     img.paste(layer, (bbox[0] - 2, bbox[1] - 2), layer)

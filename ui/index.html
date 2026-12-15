@@ -1,53 +1,60 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Story Film Studio</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<div id="app">
-  <aside id="side">
-    <div class="brand">
-      <div class="logo">&#9679;</div>
-      <div><div class="brand-name">Story Film Studio</div><div class="brand-sub" id="version">&nbsp;</div></div>
+  <head>
+    <meta charset="utf-8" />
+    <title>Story Film Studio</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <aside id="side">
+        <div class="brand">
+          <img class="logo" src="icon.png" alt="" />
+          <div>
+            <div class="brand-name">Story Film Studio</div>
+            <div class="brand-sub" id="version">&nbsp;</div>
+          </div>
+        </div>
+        <button class="btn primary wide" id="btn-new">+ New film</button>
+        <nav>
+          <a href="#" data-view="home" class="nav-link">Films</a>
+          <a href="#" data-view="templates" class="nav-link">Templates</a>
+          <a href="#" data-view="settings" class="nav-link">Settings</a>
+        </nav>
+        <div class="side-title">Recent films</div>
+        <div id="recent"></div>
+        <div id="update-box" class="update-box hidden"></div>
+        <div class="side-foot">Created by KHANOO &mdash; AI Video Creation Tutorials.</div>
+      </aside>
+
+      <main id="main">
+        <section id="view-home" class="view"></section>
+        <section id="view-new" class="view"></section>
+        <section id="view-project" class="view"></section>
+        <section id="view-templates" class="view"></section>
+        <section id="view-settings" class="view"></section>
+        <section id="view-setup" class="view"></section>
+      </main>
     </div>
-    <button class="btn primary wide" id="btn-new">+ New film</button>
-    <nav>
-      <a href="#" data-view="home" class="nav-link">Films</a>
-      <a href="#" data-view="templates" class="nav-link">Templates</a>
-      <a href="#" data-view="settings" class="nav-link">Settings</a>
-    </nav>
-    <div class="side-title">Recent films</div>
-    <div id="recent"></div>
-    <div id="update-box" class="update-box hidden"></div>
-    <div class="side-foot">Created by KHANOO &mdash; AI Video Creation Tutorials.</div>
-  </aside>
 
-  <main id="main">
-    <section id="view-home" class="view"></section>
-    <section id="view-new" class="view"></section>
-    <section id="view-project" class="view"></section>
-    <section id="view-templates" class="view"></section>
-    <section id="view-settings" class="view"></section>
-    <section id="view-setup" class="view"></section>
-  </main>
-</div>
+    <div id="activity" class="activity hidden">
+      <div class="act-head">
+        <div class="act-title"><span class="spinner"></span><span id="act-stage">Working</span></div>
+        <div class="act-right">
+          <span id="act-time"></span><button class="btn small ghost" id="act-toggle">Details</button
+          ><button class="btn small danger" id="act-cancel">Cancel</button>
+        </div>
+      </div>
+      <div class="bar"><div id="act-bar"></div></div>
+      <div id="act-body" class="act-body hidden">
+        <pre id="act-live"></pre>
+        <pre id="act-log"></pre>
+      </div>
+    </div>
 
-<div id="activity" class="activity hidden">
-  <div class="act-head">
-    <div class="act-title"><span class="spinner"></span><span id="act-stage">Working</span></div>
-    <div class="act-right"><span id="act-time"></span><button class="btn small ghost" id="act-toggle">Details</button><button class="btn small danger" id="act-cancel">Cancel</button></div>
-  </div>
-  <div class="bar"><div id="act-bar"></div></div>
-  <div id="act-body" class="act-body hidden">
-    <pre id="act-live"></pre>
-    <pre id="act-log"></pre>
-  </div>
-</div>
-
-<div id="toast" class="toast hidden"></div>
-<script src="app.js"></script>
-</body>
+    <div id="toast" class="toast hidden"></div>
+    <script src="icons.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>

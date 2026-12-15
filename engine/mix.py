@@ -1,4 +1,5 @@
 """Stem assembly, ducking, mastering (-14 LUFS integrated, <= -1 dBTP) and loudness verification."""
+
 from __future__ import annotations
 
 import re
@@ -28,6 +29,7 @@ def build_stems(plan, clips, log=print):
             y = reverb(x * 0.95, "room", wet=0.08, pan=c["pan"] * 0.5)
         elif c["kind"] == "phone":
             from .dsp import bp as _bp
+
             tel = np.tanh(_bp(x, 320, 3400, 2) * 2.2) / 2.2
             y = pan_st(tel * 1.15, 0.0) / 1.4142
         else:
@@ -79,11 +81,15 @@ def mixdown(stems):
 
 
 def measure(path):
-    r = subprocess.run([ffmpeg_bin(), "-nostats", "-hide_banner", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
-                       capture_output=True, text=True, **proc_kwargs())
+    r = subprocess.run(
+        [ffmpeg_bin(), "-nostats", "-hide_banner", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        **proc_kwargs(),
+    )
     txt = r.stderr
     try:
-        summary = txt[txt.rindex("Summary:"):]
+        summary = txt[txt.rindex("Summary:") :]
     except ValueError:
         raise FilmError("loudness measurement failed: " + txt[-500:])
     I = float(re.search(r"I:\s+(-?[\d.]+|-inf) LUFS", summary).group(1))
@@ -104,7 +110,7 @@ def _true_peaks(x, chunk=SR * 10, pad=256):
         pk = pk[: (len(pk) // 4) * 4].reshape(-1, 4).max(axis=1)
         if len(pk) < b0 - a0:
             pk = np.pad(pk, (0, b0 - a0 - len(pk)), mode="edge")
-        out[a:b] = pk[a - a0: a - a0 + (b - a)]
+        out[a:b] = pk[a - a0 : a - a0 + (b - a)]
     return out
 
 

@@ -1,4 +1,5 @@
 """Word upload sheet: title, description + chapters, tags, A/B/C thumbnails, upload settings, best time."""
+
 from __future__ import annotations
 
 import re
@@ -10,12 +11,20 @@ from docx.shared import Inches, Pt, RGBColor
 
 GREY = RGBColor(0x80, 0x80, 0x80)
 
-SETTINGS = [("Audience", "No, it's not made for kids"), ("Age restriction", "No, don't restrict"),
-            ("Paid promotion", "No"), ("AI use", "No"), ("Automatic chapters", "On"),
-            ("Featured places", "Off"), ("Automatic concepts", "Off"),
-            ("Caption certification", "None"), ("License", "Standard YouTube License"),
-            ("Allow embedding", "On"), ("Publish to subscriptions feed", "On"),
-            ("Shorts remixing", "Allow video and audio remixing")]
+SETTINGS = [
+    ("Audience", "No, it's not made for kids"),
+    ("Age restriction", "No, don't restrict"),
+    ("Paid promotion", "No"),
+    ("AI use", "No"),
+    ("Automatic chapters", "On"),
+    ("Featured places", "Off"),
+    ("Automatic concepts", "Off"),
+    ("Caption certification", "None"),
+    ("License", "Standard YouTube License"),
+    ("Allow embedding", "On"),
+    ("Publish to subscriptions feed", "On"),
+    ("Shorts remixing", "Allow video and audio remixing"),
+]
 
 
 def _slug(s):
@@ -40,7 +49,9 @@ def write_upload_sheet(plan, out_dir: Path) -> Path:
     d.add_paragraph(title).runs[0].bold = True
     d.add_paragraph(f"{len(title)} characters").runs[0].font.color.rgb = GREY
     d.add_heading("2. Description", 1)
-    d.add_paragraph("Copy everything in this section into the YouTube description. The timestamps become chapters.").runs[0].italic = True
+    d.add_paragraph("Copy everything in this section into the YouTube description. The timestamps become chapters.").runs[
+        0
+    ].italic = True
     for line in desc.split("\n"):
         d.add_paragraph(line).paragraph_format.space_after = Pt(0)
     d.add_heading("3. Tags", 1)
@@ -74,9 +85,11 @@ def write_upload_sheet(plan, out_dir: Path) -> Path:
         row = tb.add_row().cells
         row[0].text, row[1].text = k, v
     d.add_heading("6. Best Upload Time (US audience)", 1)
-    d.add_paragraph("Friday or Sunday, 2:00 PM US Eastern = 1:00 PM Mexico City = 12:00 AM Pakistan = 12:30 AM India. "
-                    "From mid-March to early November (US daylight time) it is one hour earlier outside the US. "
-                    "Use Schedule in YouTube Studio and leave Premiere unticked.")
+    d.add_paragraph(
+        "Friday or Sunday, 2:00 PM US Eastern = 1:00 PM Mexico City = 12:00 AM Pakistan = 12:30 AM India. "
+        "From mid-March to early November (US daylight time) it is one hour earlier outside the US. "
+        "Use Schedule in YouTube Studio and leave Premiere unticked."
+    )
     f = d.add_paragraph("Created by KHANOO — AI Video Creation Tutorials.")
     f.alignment = WD_ALIGN_PARAGRAPH.CENTER
     f.runs[0].italic = True

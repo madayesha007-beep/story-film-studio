@@ -2,9 +2,9 @@
 
 Each step is a plain function taking a Project and a Job; the UI starts them as background jobs.
 """
+
 from __future__ import annotations
 
-import copy
 import json
 import re
 import shutil
@@ -12,7 +12,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from engine import pipeline, timeline as tlmod
+from engine import pipeline
+from engine import timeline as tlmod
 from engine.common import FilmError, fmt_time, parse_colors
 
 from . import templates as tpl
@@ -54,9 +55,16 @@ class Project:
         s["folder"] = str(self.dir)
         s["has_timeline"] = self.timeline_file.exists()
         out = self.dir / "out"
-        s["files"] = {k: (out / v).exists() for k, v in
-                      (("story", "story.mp4"), ("vertical", "story_vertical.mp4"), ("preview", "preview.jpg"),
-                       ("metadata", "metadata.txt"), ("thumbnail", "thumbnail.jpg"))}
+        s["files"] = {
+            k: (out / v).exists()
+            for k, v in (
+                ("story", "story.mp4"),
+                ("vertical", "story_vertical.mp4"),
+                ("preview", "preview.jpg"),
+                ("metadata", "metadata.txt"),
+                ("thumbnail", "thumbnail.jpg"),
+            )
+        }
         return s
 
 
@@ -72,11 +80,24 @@ def new_project(projects_dir: Path, template_id: str) -> Project:
     folder = Path(projects_dir) / f"film-{stamp}"
     folder.mkdir(parents=True, exist_ok=False)
     state = {
-        "id": folder.name, "title": "Untitled film", "template": template_id, "template_name": t.setting("name", template_id),
-        "created": datetime.now().isoformat(timespec="seconds"), "updated": "", "step": "idea",
-        "ideas": [], "idea": "", "color": "", "minutes": mins.get("default", 12),
-        "ending": (t.setting("endings") or ["Hopeful"])[0], "language": "en",
-        "outline": "", "script": "", "timing": None, "cost": 0.0, "history": [],
+        "id": folder.name,
+        "title": "Untitled film",
+        "template": template_id,
+        "template_name": t.setting("name", template_id),
+        "created": datetime.now().isoformat(timespec="seconds"),
+        "updated": "",
+        "step": "idea",
+        "ideas": [],
+        "idea": "",
+        "color": "",
+        "minutes": mins.get("default", 12),
+        "ending": (t.setting("endings") or ["Hopeful"])[0],
+        "language": "en",
+        "outline": "",
+        "script": "",
+        "timing": None,
+        "cost": 0.0,
+        "history": [],
         "vertical": bool(t.setting("vertical", False)),
     }
     (folder / "state.json").write_text(json.dumps(state, indent=2), encoding="utf-8")
@@ -91,8 +112,16 @@ def list_projects(projects_dir: Path):
     for st in root.glob("*/state.json"):
         try:
             p = Project(st.parent)
-            out.append({"id": p.id, "title": p.s.get("title"), "step": p.s.get("step"), "updated": p.s.get("updated"),
-                        "template_name": p.s.get("template_name"), "folder": str(p.dir)})
+            out.append(
+                {
+                    "id": p.id,
+                    "title": p.s.get("title"),
+                    "step": p.s.get("step"),
+                    "updated": p.s.get("updated"),
+                    "template_name": p.s.get("template_name"),
+                    "folder": str(p.dir),
+                }
+            )
         except (OSError, ValueError, KeyError):
             continue
     out.sort(key=lambda x: x.get("updated") or "", reverse=True)
@@ -116,11 +145,19 @@ def delete_project(projects_dir: Path, pid: str):
 def _vars(p: Project, settings: dict) -> dict:
     t = tpl.Template(p.s["template"])
     wpm = float(t.setting("words_per_minute", 115))
-    return {"IDEA": p.s.get("idea", ""), "COLOR": p.s.get("color", ""), "MINUTES": p.s.get("minutes", 12),
-            "ENDING": p.s.get("ending", "Hopeful"), "LANGUAGE": LANG_NAMES.get(p.s.get("language", "en"), "English"),
-            "LANGUAGE_CODE": p.s.get("language", "en"), "OUTLINE": p.s.get("outline", ""), "SCRIPT": p.s.get("script", ""),
-            "WORDS": int(round(float(p.s.get("minutes", 12)) * wpm)), "CHANNEL": settings.get("channel_name") or "KHANOO",
-            "VERTICAL": "yes" if p.s.get("vertical") else "no"}
+    return {
+        "IDEA": p.s.get("idea", ""),
+        "COLOR": p.s.get("color", ""),
+        "MINUTES": p.s.get("minutes", 12),
+        "ENDING": p.s.get("ending", "Hopeful"),
+        "LANGUAGE": LANG_NAMES.get(p.s.get("language", "en"), "English"),
+        "LANGUAGE_CODE": p.s.get("language", "en"),
+        "OUTLINE": p.s.get("outline", ""),
+        "SCRIPT": p.s.get("script", ""),
+        "WORDS": int(round(float(p.s.get("minutes", 12)) * wpm)),
+        "CHANNEL": settings.get("channel_name") or "KHANOO",
+        "VERTICAL": "yes" if p.s.get("vertical") else "no",
+    }
 
 
 def _claude(settings):
@@ -145,8 +182,9 @@ def gen_ideas(job, p: Project, settings: dict):
     c = _claude(settings)
     job.set_stage("ideas")
     job.log("Asking Claude for 10 story ideas ...")
-    reply = c.ask(t.system_prompt(settings.get("channel_name")), t.render("ideas", **_vars(p, settings)),
-                  effort="medium", on_text=job.text)
+    reply = c.ask(
+        t.system_prompt(settings.get("channel_name")), t.render("ideas", **_vars(p, settings)), effort="medium", on_text=job.text
+    )
     data = extract_json(reply)
     ideas = [i for i in data.get("ideas", []) if isinstance(i, dict) and i.get("title")]
     if not ideas:
@@ -159,7 +197,7 @@ def gen_ideas(job, p: Project, settings: dict):
 
 def set_choice(p: Project, **kw):
     if "color" in kw:
-        cols = parse_colors(kw["color"])           # raises FilmError with a clear message
+        cols = parse_colors(kw["color"])  # raises FilmError with a clear message
         kw["color_hex"] = ["#%02X%02X%02X" % c for c in cols]
     if "minutes" in kw:
         t = tpl.Template(p.s["template"])
@@ -198,17 +236,18 @@ def _gen_text(job, p, settings, key, feedback):
     history = None
     if feedback.strip() and p.s.get(key):
         history = [{"role": "user", "content": prompt}, {"role": "assistant", "content": p.s[key]}]
-        prompt = (f"Change the {key} as follows, and keep everything else as it is:\n\n{feedback.strip()}\n\n"
-                  f"Reply with the complete updated {key} only, in the same format.")
+        prompt = (
+            f"Change the {key} as follows, and keep everything else as it is:\n\n{feedback.strip()}\n\n"
+            f"Reply with the complete updated {key} only, in the same format."
+        )
     job.log(f"Claude is writing the {key} ...")
-    text = c.ask(t.system_prompt(settings.get("channel_name")), prompt, history=history,
-                 effort="high", on_text=job.text)
+    text = c.ask(t.system_prompt(settings.get("channel_name")), prompt, history=history, effort="high", on_text=job.text)
     p.s[key] = text.strip()
     if key == "outline":
         m = re.search(r"^\s*#+\s*(.+)$", text, re.M) or re.search(r"\*\*(.+?)\*\*", text)
         if m:
             p.s["title"] = m.group(1).strip(" *#")[:60]
-        p.s["script"] = ""                       # a new outline needs a new script
+        p.s["script"] = ""  # a new outline needs a new script
     _track_cost(p, c, 0.0)
     _note(p, f"{key} written" + (" (revised)" if feedback else ""))
     p.save()
@@ -239,8 +278,10 @@ def _validate_loop(job, c: Claude, system: str, prompt: str, first_reply: str, t
                 raise LLMError(f"The film plan still had problems after {tries} fixes: {e}")
             job.log(f"Fixing the film plan (try {attempt + 1}) ...")
             history = history + [{"role": "assistant", "content": reply}]
-            fix = ("The timeline.json has these problems. Fix every one and reply with the complete corrected "
-                   "timeline.json only, in one ```json block:\n\n" + str(e))
+            fix = (
+                "The timeline.json has these problems. Fix every one and reply with the complete corrected "
+                "timeline.json only, in one ```json block:\n\n" + str(e)
+            )
             job.live = ""
             reply = c.ask(system, fix, history=history, effort="high", on_text=job.text)
             history = history + [{"role": "user", "content": fix}]
@@ -346,9 +387,14 @@ def tune_timing(job, p: Project, settings: dict, c=None, system=None, max_rounds
             job.set_stage("resize")
             job.log(f"Asking Claude to {'add' if rest > 0 else 'cut'} about {words} words of narration ...")
             job.live = ""
-            prompt = t.render("resize", TIMELINE=json.dumps(tl, ensure_ascii=False), DIFF=f"{-rest:+.0f}",
-                              WORDS=words, DIRECTION="add" if rest > 0 else "cut", **{k: v for k, v in _vars(p, settings).items()
-                                                                                     if k not in ("WORDS",)})
+            prompt = t.render(
+                "resize",
+                TIMELINE=json.dumps(tl, ensure_ascii=False),
+                DIFF=f"{-rest:+.0f}",
+                WORDS=words,
+                DIRECTION="add" if rest > 0 else "cut",
+                **{k: v for k, v in _vars(p, settings).items() if k not in ("WORDS",)},
+            )
             reply = c.ask(system, prompt, effort="high", on_text=job.text)
             tl = _enforce(_validate_loop(job, c, system, prompt, reply), p)
             _track_cost(p, c, 0.0)
@@ -368,8 +414,9 @@ def apply_change(job, p: Project, settings: dict, request: str):
     system = t.system_prompt(settings.get("channel_name"))
     job.set_stage("change")
     job.log("Claude is applying your change ...")
-    prompt = t.render("change", TIMELINE=json.dumps(p.timeline(), ensure_ascii=False), REQUEST=request.strip(),
-                      **_vars(p, settings))
+    prompt = t.render(
+        "change", TIMELINE=json.dumps(p.timeline(), ensure_ascii=False), REQUEST=request.strip(), **_vars(p, settings)
+    )
     reply = c.ask(system, prompt, effort="high", on_text=job.text)
     tl = _enforce(_validate_loop(job, c, system, prompt, reply), p)
     if p.timeline_file.exists():
@@ -385,7 +432,7 @@ def apply_change(job, p: Project, settings: dict, request: str):
 # ------------------------------------------------------------------ rendering
 def render(job, p: Project, settings: dict, mode: str):
     """mode: preview | final | vertical | vertical_preview"""
-    tl = _enforce(p.timeline(), p)          # color / language chosen later still apply
+    tl = _enforce(p.timeline(), p)  # color / language chosen later still apply
     p.save_timeline(tl)
     full = mode in ("final", "vertical")
     vertical = mode.startswith("vertical")
@@ -394,11 +441,24 @@ def render(job, p: Project, settings: dict, mode: str):
     def prog(fr):
         job.progress = round(fr, 4)
 
-    res = pipeline.build(tl, p.dir, full=full, vertical=vertical, workers=workers, log=job.log,
-                         progress=prog, cancel=job.cancel, stage=job.set_stage)
+    res = pipeline.build(
+        tl,
+        p.dir,
+        full=full,
+        vertical=vertical,
+        workers=workers,
+        log=job.log,
+        progress=prog,
+        cancel=job.cancel,
+        stage=job.set_stage,
+    )
     rep = res["report"]
-    p.s.setdefault("renders", {})[mode] = {"video": res["video"], "seconds": res["seconds"],
-                                           "failures": rep["failures"], "when": datetime.now().isoformat(timespec="seconds")}
+    p.s.setdefault("renders", {})[mode] = {
+        "video": res["video"],
+        "seconds": res["seconds"],
+        "failures": rep["failures"],
+        "when": datetime.now().isoformat(timespec="seconds"),
+    }
     p.s["timing"] = pipeline.timing_report(res["plan"])
     p.s["step"] = "publish" if full else max(p.s.get("step", "render"), "render", key=STEPS.index)
     _note(p, f"rendered {mode}")

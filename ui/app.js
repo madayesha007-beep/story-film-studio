@@ -3,13 +3,21 @@
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 let API = null;
+const ic = (n) => (typeof ICONS !== "undefined" && ICONS[n]) || "";
 const S = { boot: null, project: null, templates: [], settings: null, view: "home", stepView: null, activeJob: null };
 
 const STEPS = [
-  ["idea", "1. Idea"], ["color", "2. Color"], ["options", "3. Length"], ["outline", "4. Outline"],
-  ["script", "5. Script"], ["film", "6. Film plan"], ["render", "7. Render"], ["publish", "8. Publish"],
+  ["idea", "1. Idea"],
+  ["color", "2. Color"],
+  ["options", "3. Length"],
+  ["outline", "4. Outline"],
+  ["script", "5. Script"],
+  ["film", "6. Film plan"],
+  ["render", "7. Render"],
+  ["publish", "8. Publish"],
 ];
 const COLOR_CHIPS = ["Gold", "Blue", "Purple", "Pink", "Green", "Orange", "Teal", "Red and Purple", "Gold and Pink", "White"];
 
@@ -25,31 +33,51 @@ async function call(name, ...args) {
   if (!r || r.ok === false) throw new Error((r && r.error) || "Something went wrong");
   return r;
 }
-function fmtTime(sec) { sec = Math.round(sec || 0); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; }
-function money(v) { return "$" + (v || 0).toFixed(2); }
+function fmtTime(sec) {
+  sec = Math.round(sec || 0);
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+function money(v) {
+  return "$" + (v || 0).toFixed(2);
+}
 
 /* ------------------------------------------------------------------ jobs */
-function runJob(startPromise, label) {
-  return new Promise(async (resolve, reject) => {
-    let r;
-    try { r = await startPromise; } catch (e) { return reject(e); }
-    if (!r.ok) return reject(new Error(r.error));
-    const id = r.job; S.activeJob = id;
-    const panel = $("#activity"); panel.classList.remove("hidden");
-    $("#act-stage").textContent = label; $("#act-log").textContent = ""; $("#act-live").textContent = "";
+async function runJob(startPromise, label) {
+  const r = await startPromise;
+  if (!r.ok) throw new Error(r.error);
+  return new Promise((resolve, reject) => {
+    const id = r.job;
+    S.activeJob = id;
+    const panel = $("#activity");
+    panel.classList.remove("hidden");
+    $("#act-stage").textContent = label;
+    $("#act-log").textContent = "";
+    $("#act-live").textContent = "";
     let since = 0;
     const tick = async () => {
       let j;
-      try { j = (await API.job(id, since)).job; } catch (e) { return setTimeout(tick, 1500); }
+      try {
+        j = (await API.job(id, since)).job;
+      } catch {
+        return setTimeout(tick, 1500);
+      }
       if (!j) return setTimeout(tick, 1000);
-      if (j.log.length) { const lg = $("#act-log"); lg.textContent += j.log.join("\n") + "\n"; lg.scrollTop = lg.scrollHeight; }
+      if (j.log.length) {
+        const lg = $("#act-log");
+        lg.textContent += j.log.join("\n") + "\n";
+        lg.scrollTop = lg.scrollHeight;
+      }
       since = j.log_count;
-      if (j.live) { const lv = $("#act-live"); lv.textContent = j.live; lv.scrollTop = lv.scrollHeight; }
+      if (j.live) {
+        const lv = $("#act-live");
+        lv.textContent = j.live;
+        lv.scrollTop = lv.scrollHeight;
+      }
       $("#act-stage").textContent = label + (j.stage ? ` — ${j.stage}` : "");
       $("#act-time").textContent = fmtTime(j.elapsed);
       const bar = $("#act-bar");
-      if (j.progress === null || j.progress === undefined) bar.className = "indet", bar.style.width = "";
-      else bar.className = "", bar.style.width = Math.round(j.progress * 100) + "%";
+      if (j.progress === null || j.progress === undefined) ((bar.className = "indet"), (bar.style.width = ""));
+      else ((bar.className = ""), (bar.style.width = Math.round(j.progress * 100) + "%"));
       if (j.status === "running") return setTimeout(tick, 700);
       S.activeJob = null;
       panel.classList.add("hidden");
@@ -72,10 +100,15 @@ function show(view) {
 async function refreshRecent() {
   const r = await call("projects");
   S.boot.projects = r.projects;
-  $("#recent").innerHTML = r.projects.slice(0, 14).map((p) =>
-    `<div class="recent-item ${S.project && S.project.id === p.id ? "active" : ""}" data-id="${esc(p.id)}">${esc(p.title)}<small>${esc(p.template_name || "")} · ${esc(p.step)}</small></div>`).join("")
-    || `<div class="muted" style="font-size:13px">No films yet.</div>`;
-  $$(".recent-item").forEach((el) => el.onclick = () => openProject(el.dataset.id));
+  $("#recent").innerHTML =
+    r.projects
+      .slice(0, 14)
+      .map(
+        (p) =>
+          `<div class="recent-item ${S.project && S.project.id === p.id ? "active" : ""}" data-id="${esc(p.id)}">${esc(p.title)}<small>${esc(p.template_name || "")} · ${esc(p.step)}</small></div>`,
+      )
+      .join("") || `<div class="muted" style="font-size:13px">No films yet.</div>`;
+  $$(".recent-item").forEach((el) => (el.onclick = () => openProject(el.dataset.id)));
 }
 
 /* ------------------------------------------------------------------ home */
@@ -89,13 +122,25 @@ function renderHome() {
     <h2>Start a new film</h2>
     <div class="grid g2">${S.templates.map(tplCard).join("")}</div>
     <h2>Recent</h2>
-    <div class="grid g3">${projects.map((p) => `
+    <div class="grid g3">${
+      projects
+        .map(
+          (p) => `
       <div class="card proj-card" data-id="${esc(p.id)}"><h3>${esc(p.title)}</h3>
       <div class="muted" style="font-size:13px">${esc(p.template_name || "")}</div>
-      <div style="margin-top:10px"><span class="pill">${esc(p.step)}</span></div></div>`).join("") || `<div class="muted">No films yet.</div>`}</div>`;
-  $$(".proj-card").forEach((el) => el.onclick = () => openProject(el.dataset.id));
-  $$(".tpl-start").forEach((b) => b.onclick = () => newFilm(b.dataset.id));
-  const gs = $("#go-settings"); if (gs) gs.onclick = (e) => { e.preventDefault(); renderSettings(); show("settings"); };
+      <div style="margin-top:10px"><span class="pill">${esc(p.step)}</span></div></div>`,
+        )
+        .join("") || `<div class="muted">No films yet.</div>`
+    }</div>`;
+  $$(".proj-card").forEach((el) => (el.onclick = () => openProject(el.dataset.id)));
+  $$(".tpl-start").forEach((b) => (b.onclick = () => newFilm(b.dataset.id)));
+  const gs = $("#go-settings");
+  if (gs)
+    gs.onclick = (e) => {
+      e.preventDefault();
+      renderSettings();
+      show("settings");
+    };
 }
 function tplCard(t) {
   const m = t.minutes || {};
@@ -103,7 +148,7 @@ function tplCard(t) {
     <span class="pill">${t.builtin ? "built-in" : "my template"}</span></div>
     <p class="muted">${esc(t.description)}</p>
     <div class="row"><span class="pill">${m.min ?? "?"}–${m.max ?? "?"} min</span>${t.vertical ? `<span class="pill">vertical</span>` : ""}
-    <span class="spacer"></span><button class="btn primary small tpl-start" data-id="${esc(t.id)}">Use this template</button></div></div>`;
+    <span class="spacer"></span><button class="btn primary small tpl-start" data-id="${esc(t.id)}">${ic("plus")}Use this template</button></div></div>`;
 }
 
 async function newFilm(tid) {
@@ -113,7 +158,9 @@ async function newFilm(tid) {
     await refreshRecent();
     renderProject();
     show("project");
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  }
 }
 async function openProject(id) {
   try {
@@ -123,12 +170,19 @@ async function openProject(id) {
     await refreshRecent();
     renderProject();
     show("project");
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  }
 }
-async function reloadProject() { const r = await call("project", S.project.id); S.project = r.project; }
+async function reloadProject() {
+  const r = await call("project", S.project.id);
+  S.project = r.project;
+}
 
 /* ------------------------------------------------------------------ project wizard */
-function stepIndex(k) { return STEPS.findIndex((s) => s[0] === k); }
+function stepIndex(k) {
+  return STEPS.findIndex((s) => s[0] === k);
+}
 function renderProject() {
   const p = S.project;
   const cur = S.stepView || p.step;
@@ -137,46 +191,90 @@ function renderProject() {
   v.innerHTML = `
     <div class="row"><h1 contenteditable="true" id="ptitle" spellcheck="false">${esc(p.title)}</h1><span class="spacer"></span>
       <span class="pill" title="Claude API cost so far for this film">AI cost ${money(p.cost)}</span>
-      <button class="btn small ghost" id="open-folder">Open folder</button>
-      <button class="btn small danger" id="del-proj">Delete</button></div>
+      <button class="btn small ghost" id="open-folder">${ic("folder-open")}Open folder</button>
+      <button class="btn small danger" id="del-proj">${ic("trash-2")}Delete</button></div>
     <div class="muted" style="margin-bottom:6px">${esc(p.template_name)}</div>
     <div class="stepper">${STEPS.map(([k, name], i) => `<div class="step ${k === cur ? "current" : i < reached || (i <= reached && k !== cur) ? "done" : i > reached ? "locked" : ""}" data-k="${k}">${name}</div>`).join("")}</div>
     <div id="step-body"></div>`;
-  $$(".step").forEach((el) => el.onclick = () => { if (stepIndex(el.dataset.k) <= reached) { S.stepView = el.dataset.k; renderProject(); } });
+  $$(".step").forEach(
+    (el) =>
+      (el.onclick = () => {
+        if (stepIndex(el.dataset.k) <= reached) {
+          S.stepView = el.dataset.k;
+          renderProject();
+        }
+      }),
+  );
   $("#open-folder").onclick = () => call("open", p.id, "project");
   $("#del-proj").onclick = async () => {
     if (!confirm(`Delete "${p.title}" and all its files?`)) return;
-    await call("delete_project", p.id); S.project = null; await refreshRecent(); await goHome();
+    await call("delete_project", p.id);
+    S.project = null;
+    await refreshRecent();
+    await goHome();
   };
-  $("#ptitle").onblur = async (e) => { const t = e.target.textContent.trim(); if (t && t !== p.title) { const r = await call("choose", p.id, { title: t }); S.project = r.project; refreshRecent(); } };
-  ({ idea: stepIdea, color: stepColor, options: stepOptions, outline: () => stepText("outline"), script: () => stepText("script"),
-     film: stepFilm, render: stepRender, publish: stepPublish })[cur]($("#step-body"));
+  $("#ptitle").onblur = async (e) => {
+    const t = e.target.textContent.trim();
+    if (t && t !== p.title) {
+      const r = await call("choose", p.id, { title: t });
+      S.project = r.project;
+      refreshRecent();
+    }
+  };
+  ({
+    idea: stepIdea,
+    color: stepColor,
+    options: stepOptions,
+    outline: () => stepText("outline"),
+    script: () => stepText("script"),
+    film: stepFilm,
+    render: stepRender,
+    publish: stepPublish,
+  })[cur]($("#step-body"));
 }
 async function next(values) {
   const r = await call("choose", S.project.id, values);
-  S.project = r.project; S.stepView = null; renderProject(); refreshRecent();
+  S.project = r.project;
+  S.stepView = null;
+  renderProject();
+  refreshRecent();
 }
 
 function stepIdea(el) {
   const p = S.project;
   el.innerHTML = `
-    <div class="row"><button class="btn primary" id="gen">${p.ideas.length ? "Get 10 new ideas" : "Get 10 story ideas"}</button>
+    <div class="row"><button class="btn primary" id="gen">${ic("sparkles")}${p.ideas.length ? "Get 10 new ideas" : "Get 10 story ideas"}</button>
       <span class="muted">or type your own idea below</span></div>
-    <div class="grid g2" id="ideas" style="margin-top:16px">${p.ideas.map((i, n) => `
+    <div class="grid g2" id="ideas" style="margin-top:16px">${p.ideas
+      .map(
+        (i, n) => `
       <div class="card idea ${p.idea && p.idea.startsWith(i.title) ? "sel" : ""}" data-n="${n}">
-      <div class="cat">${esc(i.category)}</div><h3>${esc(i.title)}</h3><p>${esc(i.hook)}</p></div>`).join("")}</div>
+      <div class="cat">${esc(i.category)}</div><h3>${esc(i.title)}</h3><p>${esc(i.hook)}</p></div>`,
+      )
+      .join("")}</div>
     <label>Your own story idea (optional)</label>
     <textarea class="small" id="own" placeholder="e.g. A mother sells her wedding ring to pay for her son's exam fees...">${p.ideas.some((i) => p.idea.startsWith(i.title)) ? "" : esc(p.idea)}</textarea>
     <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn primary" id="go">Continue</button></div>`;
   let chosen = p.idea;
   $("#gen").onclick = async () => {
-    try { await runJob(API.ideas(p.id), "Finding story ideas"); await reloadProject(); renderProject(); }
-    catch (e) { toast(e.message, true); }
+    try {
+      await runJob(API.ideas(p.id), "Finding story ideas");
+      await reloadProject();
+      renderProject();
+    } catch (e) {
+      toast(e.message, true);
+    }
   };
-  $$(".idea").forEach((c) => c.onclick = () => {
-    $$(".idea").forEach((x) => x.classList.remove("sel")); c.classList.add("sel");
-    const i = p.ideas[+c.dataset.n]; chosen = `${i.title} (${i.category}): ${i.hook}`; $("#own").value = "";
-  });
+  $$(".idea").forEach(
+    (c) =>
+      (c.onclick = () => {
+        $$(".idea").forEach((x) => x.classList.remove("sel"));
+        c.classList.add("sel");
+        const i = p.ideas[+c.dataset.n];
+        chosen = `${i.title} (${i.category}): ${i.hook}`;
+        $("#own").value = "";
+      }),
+  );
   $("#go").onclick = () => {
     const own = $("#own").value.trim();
     const idea = own || chosen;
@@ -200,10 +298,20 @@ function stepColor(el) {
     $("#colmsg").textContent = r.ok ? (r.hex.length > 1 ? "Two colors: inner glow + outer halo, gradient text." : "") : r.error;
   };
   $("#col").oninput = preview;
-  $$(".chip").forEach((c) => c.onclick = () => { $("#col").value = c.textContent; preview(); });
+  $$(".chip").forEach(
+    (c) =>
+      (c.onclick = () => {
+        $("#col").value = c.textContent;
+        preview();
+      }),
+  );
   if (p.color) preview();
   $("#go").onclick = async () => {
-    try { await next({ color: $("#col").value.trim() }); } catch (e) { toast(e.message, true); }
+    try {
+      await next({ color: $("#col").value.trim() });
+    } catch (e) {
+      toast(e.message, true);
+    }
   };
 }
 
@@ -222,49 +330,87 @@ function stepOptions(el) {
     <label>Narration language</label>
     <select id="lang"><option value="en">English (US)</option><option value="en-gb">English (UK)</option><option value="hi">Hindi</option></select>
     <label><input type="checkbox" id="vert" ${p.vertical ? "checked" : ""}> Vertical video (YouTube Shorts / TikTok)</label>
-    <div class="row" style="margin-top:18px"><span class="spacer"></span><button class="btn primary" id="go">Write the outline</button></div>`;
+    <div class="row" style="margin-top:18px"><span class="spacer"></span><button class="btn primary" id="go">${ic("wand-sparkles")}Write the outline</button></div>`;
   $("#lang").value = p.language || "en";
-  $("#min").oninput = (e) => $("#minv").textContent = e.target.value;
+  $("#min").oninput = (e) => ($("#minv").textContent = e.target.value);
   let ending = p.ending;
-  $$("#end button").forEach((b) => b.onclick = () => { $$("#end button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); ending = b.textContent; });
+  $$("#end button").forEach(
+    (b) =>
+      (b.onclick = () => {
+        $$("#end button").forEach((x) => x.classList.remove("on"));
+        b.classList.add("on");
+        ending = b.textContent;
+      }),
+  );
   $("#go").onclick = async () => {
     try {
       await call("choose", p.id, { minutes: +$("#min").value, ending, language: $("#lang").value, vertical: $("#vert").checked });
       await runJob(API.outline(p.id, ""), "Writing the outline");
-      await reloadProject(); S.stepView = "outline"; renderProject();
-    } catch (e) { toast(e.message, true); await reloadProject(); renderProject(); }
+      await reloadProject();
+      S.stepView = "outline";
+      renderProject();
+    } catch (e) {
+      toast(e.message, true);
+      await reloadProject();
+      renderProject();
+    }
   };
 }
 
 function stepText(key) {
-  const p = S.project, el = $("#step-body");
+  const p = S.project,
+    el = $("#step-body");
   const nice = key === "outline" ? "outline" : "script";
   const has = !!p[key];
   el.innerHTML = `
-    ${has ? "" : `<div class="row"><button class="btn primary" id="gen">Write the ${nice}</button></div>`}
-    ${has ? `<p class="sub">Read it, edit it directly if you like, or ask for changes. Approve when it's right.</p>
+    ${has ? "" : `<div class="row"><button class="btn primary" id="gen">${ic("wand-sparkles")}Write the ${nice}</button></div>`}
+    ${
+      has
+        ? `<p class="sub">Read it, edit it directly if you like, or ask for changes. Approve when it's right.</p>
     <textarea id="txt">${esc(p[key])}</textarea>
     <label>Ask for changes (optional)</label>
     <div class="row"><input type="text" id="fb" placeholder="${key === "outline" ? "e.g. change the names to American names, make chapter 3 more shocking" : "e.g. make the ending shorter, add a scene at the hospital"}" style="flex:1">
-      <button class="btn" id="rew">Rewrite</button></div>
+      <button class="btn" id="rew">${ic("refresh-cw")}Rewrite</button></div>
     <div class="row" style="margin-top:16px"><span class="muted">${key === "script" ? "~" + Math.round((p.script || "").split(/\s+/).length) + " words" : ""}</span><span class="spacer"></span>
-      <button class="btn primary" id="ok">Approve the ${nice}</button></div>` : ""}`;
+      <button class="btn primary" id="ok">${ic("check")}Approve the ${nice}</button></div>`
+        : ""
+    }`;
   const gen = async (fb) => {
-    try { await runJob(API[key](p.id, fb || ""), fb ? `Rewriting the ${nice}` : `Writing the ${nice}`); await reloadProject(); S.stepView = key; renderProject(); }
-    catch (e) { toast(e.message, true); }
+    try {
+      await runJob(API[key](p.id, fb || ""), fb ? `Rewriting the ${nice}` : `Writing the ${nice}`);
+      await reloadProject();
+      S.stepView = key;
+      renderProject();
+    } catch (e) {
+      toast(e.message, true);
+    }
   };
-  if (!has) { $("#gen").onclick = () => gen(""); return; }
+  if (!has) {
+    $("#gen").onclick = () => gen("");
+    return;
+  }
   $("#rew").onclick = async () => {
-    const fb = $("#fb").value.trim(); if (!fb) return toast("Type what to change first.", true);
+    const fb = $("#fb").value.trim();
+    if (!fb) return toast("Type what to change first.", true);
     await call("save_text", p.id, key, $("#txt").value).catch(() => {}); // keep manual edits
     gen(fb);
   };
   $("#ok").onclick = async () => {
     try {
-      const r = await call("approve", p.id, key, $("#txt").value); S.project = r.project; S.stepView = null;
-      if (key === "outline") { await runJob(API.script(p.id, ""), "Writing the script"); await reloadProject(); S.stepView = "script"; }
+      const r = await call("approve", p.id, key, $("#txt").value);
+      S.project = r.project;
+      S.stepView = null;
+      if (key === "outline") {
+        await runJob(API.script(p.id, ""), "Writing the script");
+        await reloadProject();
+        S.stepView = "script";
+      }
       renderProject();
-    } catch (e) { toast(e.message, true); await reloadProject(); renderProject(); }
+    } catch (e) {
+      toast(e.message, true);
+      await reloadProject();
+      renderProject();
+    }
   };
 }
 
@@ -278,14 +424,24 @@ function timingTable(t) {
     <table><tr><th>Starts</th><th>Chapter</th><th>Seconds</th></tr>${t.chapters.map((c) => `<tr><td>${esc(c.start)}</td><td>${esc(c.title)}</td><td>${c.seconds}</td></tr>`).join("")}</table>`;
 }
 function changeBox(el, after) {
-  el.insertAdjacentHTML("beforeend", `
+  el.insertAdjacentHTML(
+    "beforeend",
+    `
     <h2>Change something</h2><p class="sub">Describe any change in your own words. The studio updates the film plan and keeps the length on target.</p>
     <div class="row"><input type="text" id="chg" placeholder="e.g. make the hospital scene rainy at night, give Dad a deeper voice, rename Jake to Mike" style="flex:1">
-    <button class="btn" id="chgbtn">Apply change</button></div>`);
+    <button class="btn" id="chgbtn">${ic("pencil")}Apply change</button></div>`,
+  );
   $("#chgbtn").onclick = async () => {
-    const req = $("#chg").value.trim(); if (!req) return toast("Type the change first.", true);
-    try { await runJob(API.change(S.project.id, req), "Applying your change"); await reloadProject(); toast("Change applied. Render again to see it."); after && after(); }
-    catch (e) { toast(e.message, true); }
+    const req = $("#chg").value.trim();
+    if (!req) return toast("Type the change first.", true);
+    try {
+      await runJob(API.change(S.project.id, req), "Applying your change");
+      await reloadProject();
+      toast("Change applied. Render again to see it.");
+      after && after();
+    } catch (e) {
+      toast(e.message, true);
+    }
   };
 }
 
@@ -294,14 +450,26 @@ function stepFilm(el) {
   el.innerHTML = `
     <p class="sub">Claude plans every scene (where everyone stands, poses, camera, light, weather, sounds, thumbnails and YouTube text).
       Then the studio records the narration and tunes the timing to your target length.</p>
-    <div class="row"><button class="btn primary" id="mk">${p.has_timeline ? "Plan the film again from the script" : "Create the film plan"}</button>
-      ${p.has_timeline ? `<button class="btn" id="nx">Go to render</button>` : ""}</div>
+    <div class="row"><button class="btn primary" id="mk">${ic("film")}${p.has_timeline ? "Plan the film again from the script" : "Create the film plan"}</button>
+      ${p.has_timeline ? `<button class="btn" id="nx">${ic("clapperboard")}Go to render</button>` : ""}</div>
     <div id="tim" style="margin-top:18px">${timingTable(p.timing)}</div>`;
   $("#mk").onclick = async () => {
-    try { await runJob(API.make_film(p.id), "Planning the film"); await reloadProject(); S.stepView = null; renderProject(); }
-    catch (e) { toast(e.message, true); }
+    try {
+      await runJob(API.make_film(p.id), "Planning the film");
+      await reloadProject();
+      S.stepView = null;
+      renderProject();
+    } catch (e) {
+      toast(e.message, true);
+    }
   };
-  if (p.has_timeline) { $("#nx").onclick = () => { S.stepView = "render"; renderProject(); }; changeBox(el, renderProject); }
+  if (p.has_timeline) {
+    $("#nx").onclick = () => {
+      S.stepView = "render";
+      renderProject();
+    };
+    changeBox(el, renderProject);
+  }
 }
 
 async function stepRender(el) {
@@ -311,18 +479,21 @@ async function stepRender(el) {
     <p class="sub">First make a fast <b>preview</b> (small size, full sound) and check it. Then make the <b>final</b> video.
       On a 4-core laptop an 11-minute film takes about 8–12 min for the preview and 20–35 min for the final.</p>
     <div class="row">
-      <button class="btn" id="pv">Make preview</button>
-      <button class="btn primary" id="fn">Make final ${vert ? "1080×1920" : "1920×1080"}</button>
-      ${vert ? "" : `<button class="btn" id="vt">Also make vertical version</button>`}
-      <span class="spacer"></span><button class="btn ghost" id="ov">Open video</button></div>
+      <button class="btn" id="pv">${ic("play")}Make preview</button>
+      <button class="btn primary" id="fn">${ic("clapperboard")}Make final ${vert ? "1080×1920" : "1920×1080"}</button>
+      ${vert ? "" : `<button class="btn" id="vt">${ic("smartphone")}Also make vertical version</button>`}
+      <span class="spacer"></span><button class="btn ghost" id="ov">${ic("external-link")}Open video</button></div>
     <div id="rout" style="margin-top:18px"></div>`;
   const go = async (mode, label) => {
     try {
       const res = await runJob(API.render(p.id, mode), label);
       await reloadProject();
       toast(res.failures.length ? "Finished with warnings — see the checks." : "Video ready!");
-      S.stepView = (mode === "final" || mode === "vertical") ? "publish" : "render"; renderProject();
-    } catch (e) { toast(e.message, true); }
+      S.stepView = mode === "final" || mode === "vertical" ? "publish" : "render";
+      renderProject();
+    } catch (e) {
+      toast(e.message, true);
+    }
   };
   $("#pv").onclick = () => go(vert ? "vertical_preview" : "preview", "Making the preview");
   $("#fn").onclick = () => go(vert ? "vertical" : "final", "Making the final video");
@@ -339,22 +510,35 @@ async function stepRender(el) {
 
 async function stepPublish(el) {
   const p = S.project;
-  const o = await call("outputs", p.id).catch((e) => { toast(e.message, true); return null; });
+  const o = await call("outputs", p.id).catch((e) => {
+    toast(e.message, true);
+    return null;
+  });
   if (!o) return;
   const m = o.meta || {};
-  const box = (id, label, text) => `<label>${label}</label><div class="copybox"><pre id="${id}">${esc(text || "")}</pre><button class="btn small" data-copy="${id}">Copy</button></div>`;
+  const box = (id, label, text) =>
+    `<label>${label}</label><div class="copybox"><pre id="${id}">${esc(text || "")}</pre><button class="btn small" data-copy="${id}">${ic("copy")}Copy</button></div>`;
   el.innerHTML = `
-    <div class="row"><button class="btn primary" id="ov">Open the video</button><button class="btn" id="of">Open output folder</button>
-      ${o.sheet ? `<button class="btn" id="sh">Open Word upload sheet</button>` : ""}</div>
+    <div class="row"><button class="btn primary" id="ov">${ic("play")}Open the video</button><button class="btn" id="of">${ic("folder-open")}Open output folder</button>
+      ${o.sheet ? `<button class="btn" id="sh">${ic("file-text")}Open Word upload sheet</button>` : ""}</div>
     <h2>Thumbnails for Test &amp; Compare</h2>
-    <div class="thumbs">${(o.thumbs.length ? o.thumbs : [o.thumbnail]).filter(Boolean).map((s, i) => `<div><img src="${s}"><div class="muted" style="margin-top:4px">${"ABC"[i]}</div></div>`).join("")}</div>
+    <div class="thumbs">${(o.thumbs.length ? o.thumbs : [o.thumbnail])
+      .filter(Boolean)
+      .map((s, i) => `<div><img src="${s}"><div class="muted" style="margin-top:4px">${"ABC"[i]}</div></div>`)
+      .join("")}</div>
     ${box("t-title", "Title", m.title)}${box("t-desc", "Description (with chapters)", m.description)}${box("t-tags", "Tags", m.tags)}
     <h2>Upload settings</h2>
     <table><tr><td>Made for kids</td><td>No, it's not made for kids</td></tr><tr><td>Age restriction</td><td>No</td></tr>
       <tr><td>AI use (altered or synthetic content)</td><td>No</td></tr><tr><td>Paid promotion</td><td>No</td></tr>
       <tr><td>Premiere</td><td>Leave unticked</td></tr>
       <tr><td>Best time (US viewers)</td><td>Friday or Sunday, 2:00 PM US Eastern (1:00 PM Mexico City, 12:00 AM Pakistan)</td></tr></table>`;
-  $$("[data-copy]").forEach((b) => b.onclick = () => { navigator.clipboard.writeText($("#" + b.dataset.copy).textContent); toast("Copied."); });
+  $$("[data-copy]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        navigator.clipboard.writeText($("#" + b.dataset.copy).textContent);
+        toast("Copied.");
+      }),
+  );
   $("#ov").onclick = () => call("open", p.id, p.files.story ? "story" : "vertical").catch((e) => toast(e.message, true));
   $("#of").onclick = () => call("open", p.id, "folder");
   if (o.sheet) $("#sh").onclick = () => call("open", p.id, "sheet");
@@ -363,30 +547,78 @@ async function stepPublish(el) {
 
 /* ------------------------------------------------------------------ templates */
 async function renderTemplates() {
-  const r = await call("templates"); S.templates = r.templates;
+  const r = await call("templates");
+  S.templates = r.templates;
   $("#view-templates").innerHTML = `
-    <div class="row"><h1>Templates</h1><span class="spacer"></span><button class="btn" id="imp">Import template (.zip)</button></div>
+    <div class="row"><h1>Templates</h1><span class="spacer"></span><button class="btn" id="imp">${ic("upload")}Import template (.zip)</button></div>
     <p class="sub">A template is a set of instructions for Claude: the story style, length range, rules, and how scenes are planned.
       Duplicate a template to make your own version and edit its prompts. Built-in templates update automatically with the app.</p>
-    <div class="grid g2">${S.templates.map((t) => `<div class="card tpl-card"><div class="row"><h3>${esc(t.name)}</h3><span class="spacer"></span>
+    <div class="grid g2">${S.templates
+      .map(
+        (t) => `<div class="card tpl-card"><div class="row"><h3>${esc(t.name)}</h3><span class="spacer"></span>
       <span class="pill">${t.builtin ? "built-in" : "my template"}</span></div><p class="muted">${esc(t.description)}</p>
-      <div class="row"><button class="btn small" data-edit="${esc(t.id)}">${t.builtin ? "View" : "Edit"}</button>
-      <button class="btn small" data-dup="${esc(t.id)}">Duplicate</button><button class="btn small" data-exp="${esc(t.id)}">Export</button>
-      ${t.builtin ? "" : `<button class="btn small danger" data-del="${esc(t.id)}">Delete</button>`}</div></div>`).join("")}</div>
+      <div class="row"><button class="btn small" data-edit="${esc(t.id)}">${ic("pencil")}${t.builtin ? "View" : "Edit"}</button>
+      <button class="btn small" data-dup="${esc(t.id)}">${ic("copy")}Duplicate</button><button class="btn small" data-exp="${esc(t.id)}">${ic("file-down")}Export</button>
+      ${t.builtin ? "" : `<button class="btn small danger" data-del="${esc(t.id)}">${ic("trash-2")}Delete</button>`}</div></div>`,
+      )
+      .join("")}</div>
     <div id="tpl-edit"></div>`;
-  $("#imp").onclick = async () => { try { const x = await call("import_template"); if (!x.cancelled) { toast(`Imported "${x.imported.name}".`); renderTemplates(); } } catch (e) { toast(e.message, true); } };
-  $$("[data-dup]").forEach((b) => b.onclick = async () => {
-    const name = prompt("Name for your new template:", "My story template"); if (!name) return;
-    try { const x = await call("duplicate_template", b.dataset.dup, name); toast("Template created."); await renderTemplates(); editTemplate(x.id); } catch (e) { toast(e.message, true); }
-  });
-  $$("[data-exp]").forEach((b) => b.onclick = async () => { try { const x = await call("export_template", b.dataset.exp); if (!x.cancelled) toast("Saved " + x.path); } catch (e) { toast(e.message, true); } });
-  $$("[data-del]").forEach((b) => b.onclick = async () => { if (!confirm("Delete this template?")) return; try { await call("delete_template", b.dataset.del); renderTemplates(); } catch (e) { toast(e.message, true); } });
-  $$("[data-edit]").forEach((b) => b.onclick = () => editTemplate(b.dataset.edit));
+  $("#imp").onclick = async () => {
+    try {
+      const x = await call("import_template");
+      if (!x.cancelled) {
+        toast(`Imported "${x.imported.name}".`);
+        renderTemplates();
+      }
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+  $$("[data-dup]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const name = prompt("Name for your new template:", "My story template");
+        if (!name) return;
+        try {
+          const x = await call("duplicate_template", b.dataset.dup, name);
+          toast("Template created.");
+          await renderTemplates();
+          editTemplate(x.id);
+        } catch (e) {
+          toast(e.message, true);
+        }
+      }),
+  );
+  $$("[data-exp]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        try {
+          const x = await call("export_template", b.dataset.exp);
+          if (!x.cancelled) toast("Saved " + x.path);
+        } catch (e) {
+          toast(e.message, true);
+        }
+      }),
+  );
+  $$("[data-del]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        if (!confirm("Delete this template?")) return;
+        try {
+          await call("delete_template", b.dataset.del);
+          renderTemplates();
+        } catch (e) {
+          toast(e.message, true);
+        }
+      }),
+  );
+  $$("[data-edit]").forEach((b) => (b.onclick = () => editTemplate(b.dataset.edit)));
 }
 async function editTemplate(tid) {
-  const r = await call("template_detail", tid); const t = r.template;
+  const r = await call("template_detail", tid);
+  const t = r.template;
   const keys = ["template.json", "system", "ideas", "outline", "script", "timeline", "change", "resize"];
-  const val = (k) => k === "template.json" ? JSON.stringify(t.meta, null, 2) : t.prompts[k];
+  const val = (k) => (k === "template.json" ? JSON.stringify(t.meta, null, 2) : t.prompts[k]);
   $("#tpl-edit").innerHTML = `<h2>${esc(t.meta.name)} ${t.builtin ? '<span class="pill">read-only</span>' : ""}</h2>
     <p class="sub">Placeholders like {{IDEA}}, {{COLOR}}, {{MINUTES}}, {{ENDING}}, {{LANGUAGE}}, {{OUTLINE}}, {{SCRIPT}}, {{WORDS}}, {{CHANNEL}} are filled in automatically.</p>
     <div class="row">${keys.map((k) => `<span class="chip" data-k="${k}">${k}</span>`).join("")}<span class="spacer"></span>
@@ -394,14 +626,25 @@ async function editTemplate(tid) {
     <textarea id="tpltxt" style="margin-top:10px" ${t.builtin ? "readonly" : ""}></textarea>
     ${t.builtin ? "" : `<div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn primary" id="tsave">Save</button></div>`}`;
   let cur = "system";
-  const load = (k) => { cur = k; $("#tpltxt").value = val(k); $$("#tpl-edit .chip").forEach((c) => c.style.borderColor = c.dataset.k === k ? "var(--accent)" : ""); };
-  $$("#tpl-edit .chip").forEach((c) => c.onclick = () => load(c.dataset.k));
+  const load = (k) => {
+    cur = k;
+    $("#tpltxt").value = val(k);
+    $$("#tpl-edit .chip").forEach((c) => (c.style.borderColor = c.dataset.k === k ? "var(--accent)" : ""));
+  };
+  $$("#tpl-edit .chip").forEach((c) => (c.onclick = () => load(c.dataset.k)));
   load(cur);
   $("#tf").onclick = () => call("open_template_folder", tid);
-  if (!t.builtin) $("#tsave").onclick = async () => {
-    try { await call("save_template_prompt", tid, cur, $("#tpltxt").value); toast("Saved."); const x = await call("template_detail", tid); Object.assign(t, x.template); }
-    catch (e) { toast(e.message, true); }
-  };
+  if (!t.builtin)
+    $("#tsave").onclick = async () => {
+      try {
+        await call("save_template_prompt", tid, cur, $("#tpltxt").value);
+        toast("Saved.");
+        const x = await call("template_detail", tid);
+        Object.assign(t, x.template);
+      } catch (e) {
+        toast(e.message, true);
+      }
+    };
   $("#tpl-edit").scrollIntoView({ behavior: "smooth" });
 }
 
@@ -414,9 +657,11 @@ function renderSettings() {
       <h3>Claude API key</h3>
       <p class="muted" style="margin-top:0">Claude writes the ideas, outlines, scripts and scene plans. Create a key at console.anthropic.com (API Keys) and paste it here.
         It is stored only on this computer. ${s.api_key_set ? `Current key: <b>${esc(s.api_key_hint)}</b>` : "No key set yet."}</p>
-      <div class="row"><input type="password" id="key" placeholder="sk-ant-..." style="flex:1"><button class="btn" id="test">Save &amp; test</button>
+      <div class="row"><input type="password" id="key" placeholder="sk-ant-..." style="flex:1"><button class="btn" id="test">${ic("key-round")}Save &amp; test</button>
       ${s.api_key_set ? `<button class="btn small danger" id="clr">Remove</button>` : ""}</div>
-      <label>Model</label><select id="model">${Object.entries(s.models).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select>
+      <label>Model</label><select id="model">${Object.entries(s.models)
+        .map(([k, v]) => `<option value="${k}">${esc(v)}</option>`)
+        .join("")}</select>
       <label>Writing depth</label><select id="effort"><option value="medium">Medium (faster, cheaper)</option><option value="high">High (recommended)</option><option value="xhigh">Extra high</option></select>
     </div>
     <div class="card" style="margin-top:14px">
@@ -425,18 +670,52 @@ function renderSettings() {
       <label>Films folder</label><div class="row"><input type="text" id="pdir" value="${esc(s.projects_dir)}" style="flex:1"><button class="btn" id="pick">Choose…</button></div>
       <label>Render processes (0 = automatic; 3 is best for 8 GB RAM)</label><input type="number" id="workers" min="0" max="16" value="${s.workers || 0}">
       <label><input type="checkbox" id="au" ${s.auto_update ? "checked" : ""}> Check for updates when the app starts</label>
-      <div class="row" style="margin-top:14px"><button class="btn" id="chk">Check for updates now</button><button class="btn ghost" id="logs">Open log folder</button><span class="spacer"></span><button class="btn primary" id="save">Save settings</button></div>
+      <div class="row" style="margin-top:14px"><button class="btn" id="chk">${ic("refresh-cw")}Check for updates now</button><button class="btn ghost" id="logs">Open log folder</button><span class="spacer"></span><button class="btn primary" id="save">Save settings</button></div>
     </div>`;
-  $("#model").value = s.model; $("#effort").value = s.effort;
-  const values = () => ({ model: $("#model").value, effort: $("#effort").value, channel_name: $("#chan").value, projects_dir: $("#pdir").value,
-    workers: +$("#workers").value || 0, auto_update: $("#au").checked, api_key: $("#key").value });
-  $("#save").onclick = async () => { try { const r = await call("save_settings", values()); S.boot.settings = r.settings; toast("Saved."); renderSettings(); refreshRecent(); } catch (e) { toast(e.message, true); } };
-  $("#test").onclick = async () => {
-    try { const r = await call("save_settings", values()); S.boot.settings = r.settings; await runJob(API.test_key(), "Testing the API key"); toast("The key works."); renderSettings(); }
-    catch (e) { toast(e.message, true); }
+  $("#model").value = s.model;
+  $("#effort").value = s.effort;
+  const values = () => ({
+    model: $("#model").value,
+    effort: $("#effort").value,
+    channel_name: $("#chan").value,
+    projects_dir: $("#pdir").value,
+    workers: +$("#workers").value || 0,
+    auto_update: $("#au").checked,
+    api_key: $("#key").value,
+  });
+  $("#save").onclick = async () => {
+    try {
+      const r = await call("save_settings", values());
+      S.boot.settings = r.settings;
+      toast("Saved.");
+      renderSettings();
+      refreshRecent();
+    } catch (e) {
+      toast(e.message, true);
+    }
   };
-  const clr = $("#clr"); if (clr) clr.onclick = async () => { const r = await call("save_settings", { clear_key: true }); S.boot.settings = r.settings; renderSettings(); };
-  $("#pick").onclick = async () => { const r = await call("pick_folder"); if (r.path) $("#pdir").value = r.path; };
+  $("#test").onclick = async () => {
+    try {
+      const r = await call("save_settings", values());
+      S.boot.settings = r.settings;
+      await runJob(API.test_key(), "Testing the API key");
+      toast("The key works.");
+      renderSettings();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+  const clr = $("#clr");
+  if (clr)
+    clr.onclick = async () => {
+      const r = await call("save_settings", { clear_key: true });
+      S.boot.settings = r.settings;
+      renderSettings();
+    };
+  $("#pick").onclick = async () => {
+    const r = await call("pick_folder");
+    if (r.path) $("#pdir").value = r.path;
+  };
   $("#chk").onclick = () => checkUpdate(true);
   $("#logs").onclick = () => call("open_logs");
 }
@@ -448,24 +727,45 @@ async function checkUpdate(verbose) {
     const box = $("#update-box");
     if (u.available) {
       box.classList.remove("hidden");
-      box.innerHTML = `<b>Update ${esc(u.latest)} available</b><div class="muted" style="margin:4px 0 8px">You have ${esc(u.current)}. Your films, templates and settings are kept.</div><button class="btn primary small wide" id="upd">Install update</button>`;
-      $("#upd").onclick = async () => { try { await runJob(API.install_update(), "Downloading the update"); toast("The installer is running. The app will restart."); } catch (e) { toast(e.message, true); } };
+      box.innerHTML = `<b>Update ${esc(u.latest)} available</b><div class="muted" style="margin:4px 0 8px">You have ${esc(u.current)}. Your films, templates and settings are kept.</div><button class="btn primary small wide" id="upd">${ic("rocket")}Install update</button>`;
+      $("#upd").onclick = async () => {
+        try {
+          await runJob(API.install_update(), "Downloading the update");
+          toast("The installer is running. The app will restart.");
+        } catch (e) {
+          toast(e.message, true);
+        }
+      };
     } else if (verbose) toast(u.reason ? `No update (${u.reason}).` : `You have the latest version (${u.current}).`);
-  } catch (e) { if (verbose) toast(e.message, true); }
+  } catch (e) {
+    if (verbose) toast(e.message, true);
+  }
 }
 function renderSetup() {
   $("#view-setup").innerHTML = `<h1>Welcome to Story Film Studio</h1>
     <p class="sub">One-time setup: download the offline narration voices (about 350 MB). After this, voice, animation, music and sound all run on this computer.</p>
-    <button class="btn primary" id="dl">Download voices</button>`;
+    <button class="btn primary" id="dl">${ic("download")}Download voices</button>`;
   $("#dl").onclick = async () => {
-    try { await runJob(API.install_voice(), "Downloading voices"); S.boot.voice_ready = true; toast("Voices installed."); await goHome(); }
-    catch (e) { toast(e.message, true); }
+    try {
+      await runJob(API.install_voice(), "Downloading voices");
+      S.boot.voice_ready = true;
+      toast("Voices installed.");
+      await goHome();
+    } catch (e) {
+      toast(e.message, true);
+    }
   };
 }
 async function goHome() {
-  const b = await call("bootstrap"); S.boot = b; S.templates = b.templates;
-  if (!b.voice_ready) { renderSetup(); return show("setup"); }
-  renderHome(); show("home");
+  const b = await call("bootstrap");
+  S.boot = b;
+  S.templates = b.templates;
+  if (!b.voice_ready) {
+    renderSetup();
+    return show("setup");
+  }
+  renderHome();
+  show("home");
 }
 
 /* ------------------------------------------------------------------ start */
@@ -473,20 +773,43 @@ async function start() {
   API = window.pywebview.api;
   try {
     const b = await call("bootstrap");
-    S.boot = b; S.templates = b.templates;
+    S.boot = b;
+    S.templates = b.templates;
     $("#version").textContent = "Version " + b.version;
     await refreshRecent();
-    if (!b.voice_ready) { renderSetup(); show("setup"); } else { renderHome(); show("home"); }
+    if (!b.voice_ready) {
+      renderSetup();
+      show("setup");
+    } else {
+      renderHome();
+      show("home");
+    }
     if (b.settings.auto_update) checkUpdate(false);
-  } catch (e) { toast(e.message, true); }
-  $("#btn-new").onclick = () => { renderHome(); show("home"); };
-  $$(".nav-link").forEach((a) => a.onclick = async (e) => {
-    e.preventDefault();
-    const v = a.dataset.view;
-    if (v === "home") await goHome();
-    else if (v === "templates") { await renderTemplates(); show("templates"); }
-    else if (v === "settings") { renderSettings(); show("settings"); }
-  });
+  } catch (e) {
+    toast(e.message, true);
+  }
+  $("#btn-new").innerHTML = ic("plus") + "New film";
+  const navIcons = { home: "film", templates: "layout-template", settings: "settings" };
+  $$(".nav-link").forEach((l) => (l.innerHTML = ic(navIcons[l.dataset.view]) + l.textContent));
+  $("#btn-new").onclick = () => {
+    renderHome();
+    show("home");
+  };
+  $$(".nav-link").forEach(
+    (a) =>
+      (a.onclick = async (e) => {
+        e.preventDefault();
+        const v = a.dataset.view;
+        if (v === "home") await goHome();
+        else if (v === "templates") {
+          await renderTemplates();
+          show("templates");
+        } else if (v === "settings") {
+          renderSettings();
+          show("settings");
+        }
+      }),
+  );
   $("#act-cancel").onclick = () => S.activeJob && API.cancel(S.activeJob);
   $("#act-toggle").onclick = () => $("#act-body").classList.toggle("hidden");
 }

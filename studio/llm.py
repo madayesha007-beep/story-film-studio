@@ -1,4 +1,5 @@
 """Claude API calls for the writing steps (ideas, outline, script, timeline, changes)."""
+
 from __future__ import annotations
 
 import json
@@ -49,7 +50,9 @@ class Claude:
         except anthropic.AuthenticationError:
             raise LLMError("The Claude API key was rejected. Open Settings and paste a valid key from console.anthropic.com.")
         except anthropic.PermissionDeniedError:
-            raise LLMError("This API key can't use the selected model. Check your Anthropic account, or pick another model in Settings.")
+            raise LLMError(
+                "This API key can't use the selected model. Check your Anthropic account, or pick another model in Settings."
+            )
         except anthropic.NotFoundError:
             raise LLMError(f"Model '{self.model}' was not found for this key. Pick another model in Settings.")
         except anthropic.RateLimitError:
@@ -60,7 +63,7 @@ class Claude:
             raise LLMError(f"Claude API error {e.status_code}: {e.message}")
         except anthropic.APIConnectionError:
             raise LLMError("Can't reach the Claude API. Check your internet connection.")
-        except TypeError as e:          # the client raises TypeError when no credentials resolve
+        except TypeError as e:  # the client raises TypeError when no credentials resolve
             if "authentication" in str(e).lower():
                 raise LLMError("No Claude API key is set. Open Settings and paste your key.") from e
             raise
@@ -87,7 +90,7 @@ class Claude:
 def extract_json(text: str):
     """Parse the JSON object from a reply (```json fences or the outermost braces)."""
     m = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, re.S)
-    raw = m.group(1) if m else text[text.find("{"): text.rfind("}") + 1]
+    raw = m.group(1) if m else text[text.find("{") : text.rfind("}") + 1]
     if not raw:
         raise LLMError("Claude's reply had no JSON in it.")
     try:

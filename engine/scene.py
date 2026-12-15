@@ -1,5 +1,6 @@
 """Runtime evaluation of a compiled scene: where every actor/object/feature is at time t.
 Shared by the video renderer and the audio event builder so picture and sound agree."""
+
 from __future__ import annotations
 
 import bisect
@@ -241,7 +242,7 @@ class SceneRT:
         return out
 
     def car_x(self, t):
-        for (t0, d) in self.sc["cars"]:
+        for t0, d in self.sc["cars"]:
             if t0 <= t <= t0 + CAR_DUR:
                 u = (t - t0) / CAR_DUR
                 return (lerp(-500, 2400, u) if d == "right" else lerp(2400, -500, u)), d
@@ -251,7 +252,7 @@ class SceneRT:
         """x of the train's front (it moves right->left). None when no train in view."""
         evs = self.sc["trains"]
         x = None
-        for (t0, kind) in evs:
+        for t0, kind in evs:
             if t < t0:
                 break
             u = (t - t0) / 6.0
@@ -299,7 +300,7 @@ class SceneRT:
 
     def shake(self, t):
         ox = oy = 0.0
-        for (t0, amp) in self.sc["shakes"]:
+        for t0, amp in self.sc["shakes"]:
             u = t - t0
             if 0 <= u < 0.7:
                 k = amp * (1 - u / 0.7) ** 2

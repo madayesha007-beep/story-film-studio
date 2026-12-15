@@ -3,6 +3,7 @@
 plan()  : voice the script and time everything  -> build/plan.json
 build() : plan + audio + video + mux + QC + thumbnails + metadata + upload sheet -> out/
 """
+
 from __future__ import annotations
 
 import json
@@ -19,6 +20,7 @@ def _noop(*a, **k):
 
 def plan(tl: dict, project: Path, log=print):
     from . import timeline
+
     t0 = time.time()
     log("Voicing the script and timing every scene ...")
     pl, clips = timeline.compile_plan(tl, project, log)
@@ -37,14 +39,30 @@ def timing_report(pl) -> dict:
         rows.append({"start": fmt_time(m["t"]), "seconds": round(end - m["t"], 1), "title": m["title"]})
     tgt = pl.get("target_minutes")
     diff = (pl["duration"] - tgt * 60) if tgt else 0.0
-    return {"total": pl["duration"], "total_text": fmt_time(pl["duration"]), "target_minutes": tgt,
-            "diff": round(diff, 1), "chapters": rows}
+    return {
+        "total": pl["duration"],
+        "total_text": fmt_time(pl["duration"]),
+        "target_minutes": tgt,
+        "diff": round(diff, 1),
+        "chapters": rows,
+    }
 
 
-def build(tl: dict, project: Path, full=False, vertical=False, chapter=None, workers=None,
-          log=print, progress=None, cancel=None, stage=None):
+def build(
+    tl: dict,
+    project: Path,
+    full=False,
+    vertical=False,
+    chapter=None,
+    workers=None,
+    log=print,
+    progress=None,
+    cancel=None,
+    stage=None,
+):
     """Full build. stage(name) is called at each phase; progress(fraction 0..1) during video."""
     from . import mix, qc, render, thumbs
+
     stage = stage or _noop
     progress = progress or _noop
     project = Path(project)
@@ -86,15 +104,58 @@ def build(tl: dict, project: Path, full=False, vertical=False, chapter=None, wor
     stage("video")
     log(f"Rendering video {W}x{H} ({fmt_time(t0)} to {fmt_time(t1)}) ...")
     vid = project / "build" / f"{name}_video.mp4"
-    render.render_video(project / "build" / "plan.json", vid, W, H, vertical, t0, t1, workers,
-                        crf=18 if full else 20, preset="medium" if full else "veryfast", log=log,
-                        progress=lambda d, n: progress(d / max(1, n)), cancel=cancel)
+    render.render_video(
+        project / "build" / "plan.json",
+        vid,
+        W,
+        H,
+        vertical,
+        t0,
+        t1,
+        workers,
+        crf=18 if full else 20,
+        preset="medium" if full else "veryfast",
+        log=log,
+        progress=lambda d, n: progress(d / max(1, n)),
+        cancel=cancel,
+    )
     stage("mux")
     final = out / f"{name}.mp4"
-    r = subprocess.run([ffmpeg_bin(), "-y", "-loglevel", "error", "-i", str(vid), "-ss", f"{t0:.3f}", "-t", f"{t1 - t0:.3f}",
-                        "-i", str(master), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-                        "-ar", "48000", "-shortest", "-movflags", "+faststart", str(final)],
-                       capture_output=True, text=True, **proc_kwargs())
+    r = subprocess.run(
+        [
+            ffmpeg_bin(),
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            str(vid),
+            "-ss",
+            f"{t0:.3f}",
+            "-t",
+            f"{t1 - t0:.3f}",
+            "-i",
+            str(master),
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-ar",
+            "48000",
+            "-shortest",
+            "-movflags",
+            "+faststart",
+            str(final),
+        ],
+        capture_output=True,
+        text=True,
+        **proc_kwargs(),
+    )
     if r.returncode != 0:
         raise FilmError("mux failed: " + r.stderr[-600:])
     vid.unlink(missing_ok=True)
@@ -108,6 +169,7 @@ def build(tl: dict, project: Path, full=False, vertical=False, chapter=None, wor
     qc.metadata(pl, out / "metadata.txt")
     try:
         from .upload_sheet import write_upload_sheet
+
         write_upload_sheet(pl, out)
     except ImportError:
         log("  (python-docx not installed: skipped the Word upload sheet)")

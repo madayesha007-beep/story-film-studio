@@ -1,4 +1,5 @@
 """Auto-update from GitHub Releases: check the latest release, download the installer, run it."""
+
 from __future__ import annotations
 
 import json
@@ -43,9 +44,15 @@ def check():
     tag = rel.get("tag_name", "0")
     asset = next((a for a in rel.get("assets", []) if a["name"].lower().endswith(".exe")), None)
     newer = _ver(tag) > _ver(__version__)
-    return {"available": bool(newer and asset), "current": __version__, "latest": tag.lstrip("vV"),
-            "notes": (rel.get("body") or "")[:3000], "url": asset["browser_download_url"] if asset else None,
-            "size": asset["size"] if asset else 0, "name": asset["name"] if asset else None}
+    return {
+        "available": bool(newer and asset),
+        "current": __version__,
+        "latest": tag.lstrip("vV"),
+        "notes": (rel.get("body") or "")[:3000],
+        "url": asset["browser_download_url"] if asset else None,
+        "size": asset["size"] if asset else 0,
+        "name": asset["name"] if asset else None,
+    }
 
 
 def download_and_run(info: dict, progress=None) -> str:

@@ -12,6 +12,7 @@
 Run from the project folder (outputs go to ./out, ./audio, ./build); put the skill folder on PYTHONPATH
 or run with:  python /path/to/story-film/engine/film.py ...
 """
+
 from __future__ import annotations
 
 import argparse
@@ -19,14 +20,13 @@ import json
 import shutil
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     __package__ = "engine"
 
-from engine.common import (FPS, KOKORO_MODEL, KOKORO_URL, KOKORO_VOICES, MODEL_DIR, FilmError, fmt_time)  # noqa: E402
+from engine.common import KOKORO_MODEL, KOKORO_URL, KOKORO_VOICES, MODEL_DIR, FilmError, fmt_time  # noqa: E402
 
 
 def log(msg):
@@ -35,8 +35,13 @@ def log(msg):
 
 def cmd_setup(args):
     need = []
-    for mod, pkg in (("numpy", "numpy"), ("PIL", "pillow"), ("scipy", "scipy"), ("soundfile", "soundfile"),
-                     ("kokoro_onnx", "kokoro-onnx")):
+    for mod, pkg in (
+        ("numpy", "numpy"),
+        ("PIL", "pillow"),
+        ("scipy", "scipy"),
+        ("soundfile", "soundfile"),
+        ("kokoro_onnx", "kokoro-onnx"),
+    ):
         try:
             __import__(mod)
         except ImportError:
@@ -45,10 +50,12 @@ def cmd_setup(args):
         log(f"installing {' '.join(need)} ...")
         subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", *need])
     from engine.common import ffmpeg_bin
+
     if not shutil.which(ffmpeg_bin()):
         raise FilmError("ffmpeg not found: install it (apt install ffmpeg / brew install ffmpeg / winget install ffmpeg)")
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     import urllib.request
+
     for path in (KOKORO_MODEL, KOKORO_VOICES):
         if path.exists() and path.stat().st_size > 1_000_000:
             continue
@@ -57,6 +64,7 @@ def cmd_setup(args):
         urllib.request.urlretrieve(KOKORO_URL + path.name, tmp)
         tmp.rename(path)
     from PIL import features
+
     if not features.check("raqm"):
         log("note: Pillow has no libraqm; Hindi/Urdu captions need it (English works).")
     log("setup complete")
@@ -64,23 +72,27 @@ def cmd_setup(args):
 
 def _load(path):
     from engine import timeline
+
     return timeline.load(Path(path))
 
 
 def cmd_validate(args):
     from engine import timeline
+
     tl = _load(args.timeline)
     warns = timeline.validate(tl)
     for w in warns:
         log(f"warning {w}")
     n_sc = sum(len(c["scenes"]) for c in tl["chapters"])
     words = sum(len(b.get("say", "").split()) for c in tl["chapters"] for s in c["scenes"] for b in s["beats"])
-    log(f"OK: {len(tl['chapters'])} chapters, {n_sc} scenes, {words} narration words "
-        f"(~{words / 140:.1f} min of voice at 140 wpm)")
+    log(
+        f"OK: {len(tl['chapters'])} chapters, {n_sc} scenes, {words} narration words (~{words / 140:.1f} min of voice at 140 wpm)"
+    )
 
 
 def _compile(tl, project):
     from engine import pipeline
+
     return pipeline.plan(tl, project, log)
 
 
@@ -97,8 +109,10 @@ def _timing_table(plan):
         log(f"TOTAL {fmt_time(plan['duration'])}  target {tgt}:00  ({diff:+.0f}s)")
         if abs(diff) > 10:
             words = diff / 60 * 140
-            log(f"  -> {'cut' if diff > 0 else 'add'} about {abs(words):.0f} narration words "
-                f"(or adjust holds/pauses) to land within 10 s")
+            log(
+                f"  -> {'cut' if diff > 0 else 'add'} about {abs(words):.0f} narration words "
+                f"(or adjust holds/pauses) to land within 10 s"
+            )
 
 
 def cmd_plan(args):
@@ -108,9 +122,11 @@ def cmd_plan(args):
 
 def cmd_build(args):
     from engine import pipeline
+
     tl = _load(args.timeline)
-    res = pipeline.build(tl, Path.cwd(), full=args.full, vertical=args.vertical, chapter=args.chapter,
-                         workers=args.workers, log=log)
+    res = pipeline.build(
+        tl, Path.cwd(), full=args.full, vertical=args.vertical, chapter=args.chapter, workers=args.workers, log=log
+    )
     _timing_table(res["plan"])
     if res["report"]["failures"]:
         log("QC FAILURES:\n  - " + "\n  - ".join(res["report"]["failures"]))
@@ -119,6 +135,7 @@ def cmd_build(args):
 
 def cmd_still(args):
     from engine import render
+
     plan_path = Path.cwd() / "build" / "plan.json"
     if args.timeline:
         plan, _ = _compile(_load(args.timeline), Path.cwd())
@@ -135,6 +152,7 @@ def cmd_still(args):
 def cmd_thumbs(args):
     """Re-make thumbnails only (uses build/plan.json; thumbnail specs read from the timeline)."""
     from engine import thumbs
+
     plan = json.loads((Path.cwd() / "build" / "plan.json").read_text())
     tl = _load(args.timeline)
     plan["thumbnails"] = tl.get("thumbnails")
@@ -146,8 +164,10 @@ def cmd_thumbs(args):
 
 def cmd_sheets(args):
     from PIL import Image, ImageDraw
+
     from engine import draw, rig, sets
     from engine.common import font_latin
+
     out = Path.cwd() / "out"
     out.mkdir(exist_ok=True)
     names = rig.POSE_NAMES
@@ -207,8 +227,15 @@ def main(argv=None):
     p.add_argument("timeline")
     args = ap.parse_args(argv)
     try:
-        {"setup": cmd_setup, "validate": cmd_validate, "plan": cmd_plan, "build": cmd_build,
-         "still": cmd_still, "sheets": cmd_sheets, "thumbs": cmd_thumbs}[args.cmd](args)
+        {
+            "setup": cmd_setup,
+            "validate": cmd_validate,
+            "plan": cmd_plan,
+            "build": cmd_build,
+            "still": cmd_still,
+            "sheets": cmd_sheets,
+            "thumbs": cmd_thumbs,
+        }[args.cmd](args)
     except FilmError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
