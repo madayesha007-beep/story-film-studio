@@ -534,7 +534,11 @@ class Renderer:
         size = self.px(0.047) if not self.vertical else int(self.W * 0.062)
         f = font(self.lang, "caption", size)
         maxw = self.W * (0.86 if not self.vertical else 0.9)
-        widest = max(f.getlength(l) for l in c["lines"])
+        lines = c["lines"]
+        widest = max(f.getlength(l) for l in lines)
+        if widest > maxw and self.vertical:  # portrait: wrap to more lines at full size (readable on a phone)
+            lines = draw.wrap(" ".join(lines), f, maxw, 4)
+            widest = max(f.getlength(l) for l in lines)
         if widest > maxw:
             size = int(size * maxw / widest)
             f = font(self.lang, "caption", size)
@@ -543,7 +547,7 @@ class Renderer:
             y = self.H * (0.1 if self.vertical else 0.07)
         else:
             base = self.H * (0.935 if not self.vertical else 0.80)  # vertical: keep the bottom 18 % free for platform UI
-            y = base - lh * len(c["lines"])
+            y = base - lh * len(lines)
         accent = [a.lower() for a in c.get("accent") or []]
         seg = self.seg_at(t)[1]
         pal = seg.get("scene", {}).get("palette") if seg["kind"] == "scene" else None
@@ -552,7 +556,7 @@ class Renderer:
             if pal and tuple(pal["glow"]) != (255, 255, 255)
             else (self.color if not isinstance(self.color[0], tuple) else self.color[0])
         )
-        for li, ln in enumerate(c["lines"]):
+        for li, ln in enumerate(lines):
             if accent and any(a in ln.lower() for a in accent):
                 parts = _accent_parts(ln, accent, acol)
                 draw.draw_rich_line(img, parts, f, self.W / 2, y + li * lh, opacity=op, stroke=max(2, size // 13))
@@ -603,7 +607,7 @@ def _accent_parts(line, accents, col):
 
 
 # ---------------------------------------------------------------- encoding
-RENDER_VERSION = "2"  # bump when frame drawing changes, so cached chunks are not reused
+RENDER_VERSION = "3"  # bump when frame drawing changes, so cached chunks are not reused
 _R = None
 _ENCODER = None
 
