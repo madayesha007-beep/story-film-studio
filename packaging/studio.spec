@@ -7,7 +7,7 @@ ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 datas, binaries, hidden = [], [], []
 for pkg in ("kokoro_onnx", "espeakng_loader", "phonemizer", "language_tags", "segments", "csvw",
             "onnxruntime", "soundfile", "webview", "docx", "anthropic", "pythonnet", "clr_loader",
-            "proxy_tools", "bottle", "truststore", "certifi"):
+            "proxy_tools", "bottle", "truststore", "certifi", "edge_tts", "aiohttp", "arabic_reshaper", "bidi"):
     try:
         d, b, h = collect_all(pkg)
         datas += d; binaries += b; hidden += h
@@ -16,6 +16,7 @@ for pkg in ("kokoro_onnx", "espeakng_loader", "phonemizer", "language_tags", "se
 hidden += collect_submodules("engine") + collect_submodules("studio")
 for folder in ("ui", "templates", "assets", "reference"):
     datas.append((os.path.join(ROOT, folder), folder))
+datas.append((os.path.join(ROOT, "engine", "auto", "data"), os.path.join("engine", "auto", "data")))
 if os.path.isdir(os.path.join(ROOT, "ffmpeg")):
     datas.append((os.path.join(ROOT, "ffmpeg"), "ffmpeg"))
 us = os.path.join(ROOT, "studio", "update_source.json")

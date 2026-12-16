@@ -151,7 +151,59 @@ def test_gemini_streams_text(monkeypatch):
     assert seen["body"]["systemInstruction"]["parts"][0]["text"] == "SYS"
 
 
+def _sse(text):
+    ev = {"candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": "STOP"}]}
+    return FakeResp(("data: " + json.dumps(ev) + "\n\n").encode())
+
+
+def _http(req, code, msg="busy"):
+    return urllib.error.HTTPError(req.full_url, code, "x", {}, io.BytesIO(json.dumps({"error": {"message": msg}}).encode()))
+
+
+def test_gemini_retries_a_busy_server(monkeypatch):
+    """Regression: one 503 during the film plan used to end the whole job."""
+    calls, sleeps = [], []
+
+    def flaky(req, timeout=0):
+        calls.append(req.full_url)
+        if len(calls) < 3:
+            raise _http(req, 503, "This model is currently experiencing high demand.")
+        return _sse("ok")
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", flaky)
+    monkeypatch.setattr(llm.time, "sleep", sleeps.append)
+    assert llm.GeminiWriter({"gemini_key": "k"}).ask("s", "u") == "ok"
+    assert len(calls) == 3 and sleeps == list(llm.GEMINI_BACKOFF[:2])
+
+
+def test_gemini_falls_back_to_another_model(monkeypatch):
+    seen = []
+
+    def busy_main(req, timeout=0):
+        seen.append(req.full_url)
+        if "gemini-flash-latest" in req.full_url:
+            raise _http(req, 503)
+        return _sse("from lite")
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", busy_main)
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    notes = []
+    w = llm.GeminiWriter({"gemini_key": "k", "gemini_model": "gemini-flash-latest"})
+    w.log = notes.append
+    assert w.ask("s", "u") == "from lite"
+    assert "gemini-flash-lite-latest" in seen[-1] and any("switching" in n for n in notes)
+
+
+def test_gemini_busy_everywhere_is_explained(monkeypatch):
+    monkeypatch.setattr(llm.urllib.request, "urlopen", lambda req, timeout=0: (_ for _ in ()).throw(_http(req, 503)))
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    with pytest.raises(llm.GeminiBusy, match="busy"):
+        llm.GeminiWriter({"gemini_key": "k"}).ask("s", "u")
+
+
 def test_gemini_errors_are_friendly(monkeypatch):
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+
     def limit(req, timeout=0):
         raise urllib.error.HTTPError(req.full_url, 429, "Too Many", {}, io.BytesIO(b'{"error": {"message": "quota"}}'))
 

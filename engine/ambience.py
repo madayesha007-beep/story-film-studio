@@ -100,6 +100,18 @@ def bed(setname, light, weather, dur, seed):
             x += _murmur(n, rng) * 0.7
         elif setname == "station":
             x += lp(brown(n, rng), 150) * 0.8 + _murmur(n, rng) * 0.15
+        elif setname == "track":
+            x += _murmur(n, rng) * 0.35 + _wind(n, rng, 0.5)
+        elif setname == "road":
+            x += lp(brown(n, rng), 160) * 0.9 + _wind(n, rng, 0.5) + (_crickets(n, rng) * 0.25 if night else 0)
+        elif setname == "classroom":
+            x += _hum(n, rng, 60.0) * 0.5 + _murmur(n, rng) * 0.12
+        elif setname == "mountain":
+            x += _wind(n, rng, 1.5)
+        elif setname == "kitchen":
+            x += _hum(n, rng, 60.0) * 0.6
+        elif setname == "bridge":
+            x += _wind(n, rng, 0.9) + bp(pink(n, rng), 200, 1400) * smooth_rand(n, 0.3, rng) * 0.35
         if weather in ("rain", "heavy_rain"):
             from .sets import SETS
 
@@ -132,7 +144,7 @@ def render(plan, total_samples):
         env[:k] = np.linspace(0, 1, min(k, len(x)))
         env[-k:] = np.linspace(1, 0, min(k, len(x)))
         place(out, x * env[:, None], int(t0 * SR))
-        if a["set"] == "room":
+        if a["set"] in ("room", "kitchen"):
             rng = np.random.default_rng(stable_seed("tick", i))
             for tt in clock_ticks(a["t0"], a["t1"], rng):
                 tick, _, _ = sfx_render("clock_tick", rng, n=1)

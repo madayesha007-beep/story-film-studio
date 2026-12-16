@@ -22,15 +22,29 @@ DEFAULTS = {
     "projects_dir": "",
     "auto_update": True,
     "channel_name": "KHANOO",
+    # one-click story videos (v1.2)
+    "auto_writer": "offline",  # offline (built-in, no key) | ai (the writer chosen above)
+    "voice": "am_michael",
+    "edge_fallback": False,  # unofficial online voice as a fallback
+    "elevenlabs_key": "",
+    "elevenlabs_voice": "",
+    "voice_provider": "kokoro",  # kokoro | elevenlabs (needs a key)
+    "gpu_encode": True,
+    "watermark": "",
+    "allow_repeat": False,
 }
 
 
 def load() -> dict:
+    from .secrets import SECRET_KEYS, reveal
+
     s = dict(DEFAULTS)
     try:
         s.update(json.loads(SETTINGS_FILE.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         pass
+    for k in SECRET_KEYS:
+        s[k] = reveal(s.get(k) or "")
     if not s.get("projects_dir"):
         s["projects_dir"] = str(default_projects_dir())
     if s.get("model") not in MODELS:
@@ -40,8 +54,12 @@ def load() -> dict:
 
 def save(s: dict) -> None:
     SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    from .secrets import SECRET_KEYS, protect
+
     clean = {k: s.get(k, v) for k, v in DEFAULTS.items()}
     clean["projects_dir"] = s.get("projects_dir") or ""
+    for k in SECRET_KEYS:
+        clean[k] = protect(clean.get(k) or "")
     SETTINGS_FILE.write_text(json.dumps(clean, indent=2), encoding="utf-8")
 
 
@@ -56,6 +74,9 @@ def public(s: dict) -> dict:
     out["gemini_key"] = ""
     out["gemini_key_set"] = bool(g)
     out["gemini_key_hint"] = (g[:6] + "\u2026" + g[-4:]) if len(g) > 12 else ""
+    e = s.get("elevenlabs_key") or ""
+    out["elevenlabs_key"] = ""
+    out["elevenlabs_key_set"] = bool(e)
     out["models"] = MODELS
     from .llm import WRITERS
 

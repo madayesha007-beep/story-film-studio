@@ -17,10 +17,14 @@ def main():
 
     setup_environment()  # must run before the engine is imported (cache + ffmpeg paths)
     if sys.stdout is None or sys.stderr is None:  # windowed .exe has no console: keep output in a log file
-        name = "selftest.log" if "--selftest" in sys.argv else "app.log"
+        name = "selftest_auto.log" if "--selftest-auto" in sys.argv else "selftest.log" if "--selftest" in sys.argv else "app.log"
         f = open(LOGS / name, "w", encoding="utf-8", buffering=1)
         sys.stdout = sys.stdout or f
         sys.stderr = sys.stderr or f
+    if "--selftest-auto" in sys.argv:
+        from studio.selftest import run_auto
+
+        sys.exit(run_auto(sys.argv))
     if "--selftest" in sys.argv:
         from studio.selftest import run
 

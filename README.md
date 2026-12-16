@@ -1,6 +1,7 @@
 # Story Film Studio
 
-A Windows app that makes complete 10-15 minute emotional stickman story films for YouTube (and vertical Shorts):
+A Windows app that makes complete emotional stickman story films for YouTube (and vertical Shorts): one-click
+3-11 minute motivational videos, or step-by-step 10-15 minute films, with
 story ideas, outline, script, narration voice, captions, animation, camera, glow, weather, music, every sound effect,
 YouTube-loudness mixing, A/B/C thumbnails, title, description with chapters, tags and a Word upload sheet.
 
@@ -22,7 +23,35 @@ Created by KHANOO — AI Video Creation Tutorials.
 Laptop guide: 4+ cores and 8 GB RAM work (an 11-minute film: preview about 8-12 min, final 1080p about 20-35 min).
 Close Chrome while the final video renders.
 
-## Make a film
+## Quick film: one click (v1.2)
+
+**Quick film** (the first screen) makes a finished, upload-ready motivational story video from one optional theme:
+
+1. Type a theme, or leave it empty. Pick a length (3-11 min), a format (16:9, 9:16 or both), a tone, a voice
+   (**Preview** plays a sample) and colours (**Auto** means colour follows emotion).
+2. Click **Generate video**. The progress screen shows each stage: story, retention check, narration, timing, video,
+   music and mastering, encoding, packaging. **Cancel** keeps every finished stage; **Continue** resumes from there.
+3. On the review screen: watch the video, read the 10-point retention report, pick the final question (5 options) and
+   the title (5 options), edit any story beat and click **Save edits & re-render**. Only what changed is redone.
+4. **Export…** copies the deliverables to a folder of your choice. **Copy title / description / tags** fill your upload.
+
+Each project's `output` folder holds `final_16x9.mp4` (and/or `final_9x16.mp4`), `shorts/teaser_01-03.mp4`
+(30-45 s, 9:16), `thumbnail_A.png`, `thumbnail_B.png`, `subtitles.srt`, `description.txt`, `package.json`
+(5 titles, description, 15 tags, 5 final questions, hooks, pinned comment) and `sources_and_licenses.txt`.
+
+* **No key, no internet:** the built-in offline writer has six original stories (regret, redemption, discipline,
+  gratitude, humility, resilience). Each one scales from 3 to 11 minutes and passes the retention linter at every
+  length. The app never repeats a story: for unlimited new stories, any theme or Urdu/Hindi, set
+  **Settings → Quick film → Story writer** to your AI writer.
+* **Feedback loop:** after publishing, export the audience-retention CSV from YouTube Studio and click
+  **Import YouTube retention CSV**. The app finds where viewers left, maps it to story beats and steers the next
+  stories (`learnings.json`).
+
+Command line (same pipeline): `python -m engine.auto make --minutes 7 --format both [--theme "..."]`, then
+`python -m engine.auto verify <project>`. See [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md),
+[TEST_REPORT.md](TEST_REPORT.md) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+## Make a film (step by step)
 
 Films → choose a template → 1 Idea → 2 Color → 3 Length/ending/language → 4 Outline → 5 Script → 6 Film plan →
 7 Render (preview, then final) → 8 Publish (thumbnails, title, description, tags, upload sheet).

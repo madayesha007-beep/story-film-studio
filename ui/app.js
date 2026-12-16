@@ -157,6 +157,364 @@ async function refreshRecent() {
   $$(".recent-item").forEach((el) => (el.onclick = () => openProject(el.dataset.id)));
 }
 
+/* ------------------------------------------------------------------ quick film (one click, v1.2) */
+const TONE_NAMES = {
+  regret: "Regret",
+  redemption: "Redemption",
+  discipline: "Discipline",
+  gratitude: "Gratitude",
+  humility: "Humility",
+  resilience: "Resilience",
+};
+const PALETTE_NAMES = {
+  calm_white: "Calm white",
+  warm_amber: "Warm amber",
+  cold_blue: "Cold blue",
+  humble_green: "Humble green",
+  ego_red: "Ego red",
+  gold_victory: "Gold victory",
+  violet_mystery: "Violet mystery",
+  grief_grey: "Grief grey",
+  dawn_pink: "Dawn pink",
+};
+const Q = { form: { minutes: 3, format: "long_16x9", tone: "", palette: "auto", language: "en", theme: "" } };
+
+function renderAuto() {
+  const o = S.boot.auto;
+  const s = S.boot.settings;
+  const f = Q.form;
+  const voices = o.voices[f.language] || o.voices.en;
+  const voice = voices.some((v) => v[0] === s.voice) ? s.voice : voices[0][0];
+  const sys = S.boot.system || {};
+  const warn = [];
+  if (sys.ffmpeg && !sys.ffmpeg_ok)
+    warn.push(`The bundled video encoder (ffmpeg ${esc(sys.ffmpeg)}) looks too old. Reinstall the app.`);
+  if (sys.free_gb !== null && sys.free_gb !== undefined && sys.free_gb < 2 * f.minutes)
+    warn.push(`Only ${sys.free_gb} GB free on the projects drive; a ${f.minutes}-minute video needs ${2 * f.minutes} GB.`);
+  const writer =
+    s.auto_writer === "ai"
+      ? `Story writer: your AI writer (${esc((s.writers[s.writer] || [s.writer])[0])}).`
+      : "Story writer: built-in offline writer (free, no internet). Switch to your AI writer in Settings for unlimited new stories.";
+  $("#view-auto").innerHTML = `
+    <h1>Quick film</h1>
+    <p class="sub">One click: an original motivational story, AI narration, glowing stick-figure animation, music, captions,
+      the final question, thumbnails, subtitles and three Shorts teasers. Leave the theme empty and the studio picks one.</p>
+    ${warn.map((w) => `<div class="notice bad">${w}</div>`).join("")}
+    <div class="card">
+      <label>Theme (optional)</label>
+      <input type="text" id="q-theme" placeholder="e.g. a father who never missed a game" value="${esc(f.theme)}">
+      <div class="grid g2" style="margin-top:6px">
+        <div>
+          <label>Length: <b id="q-min-l">${f.minutes} min</b></label>
+          <input type="range" id="q-min" min="3" max="11" step="1" value="${f.minutes}" style="width:100%">
+          <label>Format</label>
+          <div class="chips" id="q-format">${o.formats
+            .map(([k, v]) => `<span class="chip ${k === f.format ? "sel" : ""}" data-v="${k}">${esc(v)}</span>`)
+            .join("")}</div>
+          <label>Tone</label>
+          <div class="chips" id="q-tone"><span class="chip ${!f.tone ? "sel" : ""}" data-v="">Auto</span>${o.tones
+            .map((t) => `<span class="chip ${t === f.tone ? "sel" : ""}" data-v="${t}">${TONE_NAMES[t] || t}</span>`)
+            .join("")}</div>
+        </div>
+        <div>
+          <label>Language</label>
+          <select id="q-lang">${o.languages.map(([k, v]) => `<option value="${k}" ${k === f.language ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>
+          <label>Voice</label>
+          <div class="row"><select id="q-voice" style="flex:1">${voices
+            .map(([k, v]) => `<option value="${k}" ${k === voice ? "selected" : ""}>${esc(v)}</option>`)
+            .join("")}</select><button class="btn small" id="q-prev">${ic("play")}Preview</button></div>
+          <audio id="q-audio" class="hidden"></audio>
+          <label>Colours</label>
+          <div class="chips" id="q-pal"><span class="chip ${f.palette === "auto" ? "sel" : ""}" data-v="auto">Auto (colour = emotion)</span>${o.palettes
+            .map(
+              (p) =>
+                `<span class="chip ${p === f.palette ? "sel" : ""}" data-v="${p}"><i class="dot" style="background:${o.palette_colors[p]}"></i>${PALETTE_NAMES[p] || p}</span>`,
+            )
+            .join("")}</div>
+        </div>
+      </div>
+      <p class="muted" style="font-size:13px">${writer}</p>
+      <div class="row" style="margin-top:12px"><span class="spacer"></span>
+        <button class="btn primary" id="q-go">${ic("wand-sparkles")}Generate video</button></div>
+    </div>
+    <h2>Your quick films</h2>
+    <div class="grid g3" id="q-list">${
+      (S.boot.auto_projects || [])
+        .map(
+          (p) => `<div class="card proj-card" data-id="${esc(p.id)}"><h3>${esc(p.title)}</h3>
+            <div class="muted" style="font-size:13px">${p.minutes || "?"} min · ${esc((p.format || "").replace("long_16x9", "16:9").replace("vertical_9x16", "9:16"))}</div>
+            <div style="margin-top:10px"><span class="pill ${p.finished ? "ok" : ""}">${p.finished ? "Ready" : `${p.stages_done.length}/8 stages`}</span></div></div>`,
+        )
+        .join("") || `<div class="muted">No quick films yet.</div>`
+    }</div>`;
+  const chipGroup = (id, key) =>
+    $$(`#${id} .chip`).forEach(
+      (c) =>
+        (c.onclick = () => {
+          Q.form[key] = c.dataset.v;
+          $$(`#${id} .chip`).forEach((x) => x.classList.toggle("sel", x === c));
+        }),
+    );
+  chipGroup("q-format", "format");
+  chipGroup("q-tone", "tone");
+  chipGroup("q-pal", "palette");
+  $("#q-min").oninput = (e) => {
+    Q.form.minutes = +e.target.value;
+    $("#q-min-l").textContent = Q.form.minutes + " min";
+  };
+  $("#q-theme").oninput = (e) => (Q.form.theme = e.target.value);
+  $("#q-lang").onchange = (e) => {
+    Q.form.language = e.target.value;
+    renderAuto();
+  };
+  $("#q-prev").onclick = async () => {
+    const b = $("#q-prev");
+    b.disabled = true;
+    try {
+      const r = await call("voice_preview", $("#q-voice").value, Q.form.language);
+      const a = $("#q-audio");
+      a.src = r.audio;
+      a.play();
+    } catch (e) {
+      toast(e.message, true);
+    } finally {
+      b.disabled = false;
+    }
+  };
+  $("#q-go").onclick = () => autoStart(API.auto_generate({ ...Q.form, theme: $("#q-theme").value, voice: $("#q-voice").value }));
+  $$("#q-list .proj-card").forEach((el) => (el.onclick = () => openAuto(el.dataset.id)));
+}
+
+async function autoStart(startPromise) {
+  const r = await startPromise;
+  if (!r.ok) return toast(r.error, true);
+  const job = r.job;
+  S.activeJob = job;
+  show("autoproj");
+  let since = 0;
+  const tick = async () => {
+    let j;
+    try {
+      j = (await API.job(job, since)).job;
+    } catch {
+      return setTimeout(tick, 1500);
+    }
+    if (!j) return setTimeout(tick, 1000);
+    since = j.log_count;
+    renderProgress(j);
+    if (j.status === "running") return setTimeout(tick, 800);
+    S.activeJob = null;
+    hidePaste();
+    const pid = j.project_id;
+    if (j.status === "done") {
+      toast("Your video is ready.");
+      return openAuto(pid);
+    }
+    toast(
+      j.status === "cancelled" ? "Cancelled. Finished stages are kept: click Continue to resume." : j.error || "Failed",
+      true,
+    );
+    openAuto(pid);
+  };
+  tick();
+}
+
+function renderProgress(j) {
+  const st = (j.extra && j.extra.stages) || {};
+  const rows = Object.entries(st)
+    .map(([k, v]) => {
+      const pct = Math.round((v.frac || 0) * 100);
+      const icon = v.state.startsWith("done") ? ic("check") : v.state === "running" ? '<span class="spinner"></span>' : "";
+      return `<tr class="${v.state === "running" ? "run" : ""}"><td style="width:28px">${icon}</td><td>${esc(v.label)}
+        <div class="muted" style="font-size:12px">${esc(v.info || "")}</div></td>
+        <td style="width:200px"><div class="bar"><div style="width:${pct}%"></div></div></td>
+        <td style="width:60px;text-align:right">${pct}%</td><td style="width:60px;text-align:right">${v.t0 ? fmtTime(v.elapsed) : ""}</td></tr>`;
+    })
+    .join("");
+  if (j.paste && S._paste !== j.paste.n) {
+    S._paste = j.paste.n;
+    showPaste(j.id, j.paste, "Story");
+  } else if (!j.paste) hidePaste();
+  if (!$("#p-table") || S._progressJob !== j.id) {
+    S._progressJob = j.id;
+    $("#view-autoproj").innerHTML = `
+      <h1>Making your video</h1>
+      <p class="sub" id="p-sub"></p>
+      <div class="card"><table class="kv stages" id="p-table"></table>
+        <div class="row" style="margin-top:12px"><button class="btn" id="p-log">${ic("file-text")}Open log</button><span class="spacer"></span>
+        <button class="btn danger" id="p-cancel">${ic("x")}Cancel</button></div></div>
+      <details class="card" style="margin-top:14px"><summary class="muted">Details</summary><pre class="log" id="p-logtext"></pre></details>`;
+    $("#p-cancel").onclick = () => API.cancel(j.id);
+    $("#p-log").onclick = () => API.open_logs();
+  }
+  $("#p-sub").textContent =
+    `${j.stage || "Starting"} · ${fmtTime(j.elapsed)} elapsed · ${Math.round((j.progress || 0) * 100)}% overall. ` +
+    "You can cancel at any time: finished stages are saved and the next run continues from there.";
+  $("#p-table").innerHTML = rows;
+  if (j.log.length) {
+    const lg = $("#p-logtext");
+    lg.textContent += j.log.join("\n") + "\n";
+    lg.scrollTop = lg.scrollHeight;
+  }
+}
+
+async function openAuto(pid) {
+  let p;
+  try {
+    p = (await call("auto_project", pid)).project;
+  } catch (e) {
+    return toast(e.message, true);
+  }
+  S.auto = p;
+  const st = p.story;
+  const pk = p.package;
+  const lint = p.lint_audio || p.lint;
+  const vids = p.videos || [];
+  const finished = !!p.result;
+  const lintRows = lint
+    ? lint.checks
+        .map(
+          (c) =>
+            `<tr><td style="width:26px">${c.ok ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</td><td>${esc(c.name)}</td><td class="muted">${esc(c.detail)}</td></tr>`,
+        )
+        .join("")
+    : "";
+  const qs = st ? [st.question.text].concat(st.question.candidates || []).slice(0, 5) : [];
+  const titles = (pk && pk.titles) || (st && st.titles) || [];
+  $("#view-autoproj").innerHTML = `
+    <div class="row"><h1 style="margin:0">${esc((st && st.title) || "Quick film")}</h1><span class="spacer"></span>
+      ${finished ? "" : `<button class="btn primary" id="a-resume">${ic("refresh-cw")}Continue</button>`}
+      <button class="btn" id="a-folder">${ic("folder-open")}Open folder</button>
+      <button class="btn" id="a-export">${ic("download")}Export…</button>
+      <button class="btn danger" id="a-del">${ic("trash-2")}</button></div>
+    <p class="sub">${pk ? `${esc(pk.duration_text)} for a ${pk.target_minutes}-minute target · ${pk.words} words` : `${p.stages_done.length}/8 stages finished`}
+      ${pk && pk.warnings && pk.warnings.length ? `<br><span class="bad">${pk.warnings.map(esc).join("<br>")}</span>` : ""}</p>
+    ${
+      vids.length
+        ? `<div class="card"><video controls preload="metadata" style="width:100%;max-height:60vh;background:#000" src="${vids[0].url}"></video>
+      <div class="row" style="margin-top:8px">${vids.map((v) => `<button class="btn small" data-file="${esc(v.name)}">${ic("play")}${esc(v.name)}</button>`).join("")}
+      ${(p.shorts || []).map((v) => `<button class="btn small" data-file="shorts/${esc(v.name)}">${ic("smartphone")}${esc(v.name)}</button>`).join("")}</div></div>`
+        : ""
+    }
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card"><h3>Retention check ${lint ? (lint.passed ? '<span class="pill ok">pass</span>' : '<span class="pill bad">warnings</span>') : ""}</h3>
+        <table class="kv">${lintRows}</table></div>
+      <div class="card"><h3>Final question</h3>${qs
+        .map(
+          (q, i) =>
+            `<label class="radio"><input type="radio" name="a-q" value="${i}" ${i === 0 ? "checked" : ""}> ${esc(q)}</label>`,
+        )
+        .join("")}
+        <h3 style="margin-top:14px">Title</h3>${titles
+          .map(
+            (t, i) =>
+              `<label class="radio"><input type="radio" name="a-t" value="${i}" ${i === 0 ? "checked" : ""}> ${esc(t)}</label>`,
+          )
+          .join("")}</div>
+    </div>
+    ${
+      pk
+        ? `<div class="card" style="margin-top:14px"><h3>Upload kit</h3>
+      <div class="row">${(p.thumbs || []).map((t) => (t ? `<img src="${t}" style="width:300px;border-radius:8px">` : "")).join("")}</div>
+      <label>Description</label><textarea id="a-desc" class="small" readonly>${esc(pk.description)}</textarea>
+      <label>Tags</label><input type="text" id="a-tags" readonly value="${esc(pk.tags.join(", "))}">
+      <label>Pinned comment</label><input type="text" readonly value="${esc(pk.pinned_comment)}">
+      <div class="row" style="margin-top:10px"><button class="btn small" id="a-ct">${ic("copy")}Copy title</button>
+        <button class="btn small" id="a-cd">${ic("copy")}Copy description</button><button class="btn small" id="a-cg">${ic("copy")}Copy tags</button>
+        <span class="spacer"></span><button class="btn small" id="a-csv">${ic("upload")}Import YouTube retention CSV</button></div></div>`
+        : ""
+    }
+    ${
+      st
+        ? `<div class="card" style="margin-top:14px"><div class="row"><h3 style="margin:0">Story</h3><span class="spacer"></span>
+      <button class="btn primary" id="a-save">${ic("pencil")}Save edits &amp; re-render</button></div>
+      <p class="muted" style="font-size:13px">Edit any beat. Only what changed is voiced and rendered again; everything else is reused.</p>
+      ${st.beats
+        .map(
+          (
+            b,
+          ) => `<div class="beat"><div class="muted" style="font-size:12px">${b.id}. ${esc(b.act)} · ${esc(b.emotion)} · ${esc(b.scene)}${b.open_loop ? " · open loop" : ""}</div>
+          <textarea class="small" data-beat="${b.id}" rows="2">${esc(b.narration)}</textarea></div>`,
+        )
+        .join("")}</div>`
+        : ""
+    }`;
+  const on = (id, fn) => {
+    const el = $(id);
+    if (el) el.onclick = fn;
+  };
+  on("#a-resume", () => autoStart(API.auto_resume(pid)));
+  on("#a-folder", () => API.auto_open(pid, "output"));
+  on("#a-export", async () => {
+    try {
+      const r = await call("auto_export", pid);
+      if (r.path) toast("Exported to " + r.path);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
+  on("#a-del", async () => {
+    if (!confirm("Delete this film and all its files?")) return;
+    await call("auto_delete", pid);
+    await goAuto();
+  });
+  $$("[data-file]").forEach((b) => (b.onclick = () => API.auto_open(pid, "file:" + b.dataset.file)));
+  const copy = async (text, what) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(what + " copied.");
+    } catch {
+      toast("Could not copy.", true);
+    }
+  };
+  if (pk) {
+    on("#a-ct", () => copy(titles[+($("input[name=a-t]:checked") || { value: 0 }).value] || pk.title, "Title"));
+    on("#a-cd", () => copy(pk.description, "Description"));
+    on("#a-cg", () => copy(pk.tags.join(", "), "Tags"));
+    on("#a-csv", async () => {
+      try {
+        const r = await call("auto_import_analytics", pid);
+        if (r.result)
+          toast(
+            r.result.drops.length
+              ? `Found ${r.result.drops.length} drop-offs. Next stories will avoid them.`
+              : "No sharp drop-offs found.",
+          );
+      } catch (e) {
+        toast(e.message, true);
+      }
+    });
+  }
+  on("#a-save", async () => {
+    const beats = {};
+    $$("textarea[data-beat]").forEach((t) => {
+      const b = st.beats.find((x) => String(x.id) === t.dataset.beat);
+      if (b && t.value.trim() !== b.narration) beats[t.dataset.beat] = t.value;
+    });
+    const q = +($("input[name=a-q]:checked") || { value: 0 }).value;
+    const t = +($("input[name=a-t]:checked") || { value: 0 }).value;
+    try {
+      const r = await call("auto_save", pid, { beats, question: q, title: t });
+      if (!r.changed) return toast("Nothing changed.");
+      autoStart(API.auto_resume(pid));
+    } catch (e) {
+      toast(e.message, true);
+    }
+  });
+  show("autoproj");
+}
+
+async function goAuto() {
+  try {
+    const r = await call("auto_projects");
+    S.boot.auto_projects = r.projects;
+  } catch (e) {
+    toast(e.message, true);
+  }
+  renderAuto();
+  show("auto");
+}
+
 /* ------------------------------------------------------------------ home */
 function renderHome() {
   const projects = S.boot.projects || [];
@@ -762,7 +1120,34 @@ function renderSettings() {
       <label>Render processes (0 = automatic; 3 is best for 8 GB RAM)</label><input type="number" id="workers" min="0" max="16" value="${s.workers || 0}">
       <label><input type="checkbox" id="au" ${s.auto_update ? "checked" : ""}> Check for updates when the app starts</label>
       <div class="row" style="margin-top:14px"><button class="btn" id="chk">${ic("refresh-cw")}Check for updates now</button><button class="btn ghost" id="logs">Open log folder</button><span class="spacer"></span><button class="btn primary" id="save">Save settings</button></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Quick film</h3>
+      <label>Story writer</label>
+      <select id="aw"><option value="offline">Built-in offline writer (free, no internet, original stories)</option>
+        <option value="ai">My AI writer (chosen above): unlimited new stories, any theme or language</option></select>
+      <label>Narration voice engine</label>
+      <select id="vp"><option value="kokoro">Offline neural voices (Kokoro, free, works without internet)</option>
+        <option value="elevenlabs">ElevenLabs (paid, your key; offline voices as backup)</option></select>
+      <label><input type="checkbox" id="edge" ${s.edge_fallback ? "checked" : ""}> Use the free online voice (edge-tts) as a backup.
+        <span class="muted">Unofficial service: it may stop working, and its commercial terms are unclear.</span></label>
+      <label>ElevenLabs key ${s.elevenlabs_key_set ? "<span class='pill ok'>set</span>" : ""}</label>
+      <div class="row"><input type="password" id="ekey" placeholder="xi-..." style="flex:1">
+        ${s.elevenlabs_key_set ? `<button class="btn small danger" id="eclr">Remove</button>` : ""}</div>
+      <label>ElevenLabs voice ID</label><input type="text" id="evoice" value="${esc(s.elevenlabs_voice || "")}">
+      <label>Watermark (small text in the corner, optional)</label><input type="text" id="wm" maxlength="40" value="${esc(s.watermark || "")}">
+      <label><input type="checkbox" id="gpu" ${s.gpu_encode !== false ? "checked" : ""}> Use the graphics card for video encoding when it can (NVIDIA, Intel, AMD)</label>
+      <label><input type="checkbox" id="rep" ${s.allow_repeat ? "checked" : ""}> Allow a story the app already made (normally blocked, so every video is different)</label>
+      <p class="muted" style="font-size:13px">Keys are encrypted with your Windows account (DPAPI) and never written to logs.</p>
     </div>`;
+  $("#aw").value = s.auto_writer || "offline";
+  $("#vp").value = s.voice_provider || "kokoro";
+  const eclr = $("#eclr");
+  if (eclr)
+    eclr.onclick = async () => {
+      S.boot.settings = (await call("save_settings", { clear_elevenlabs_key: true })).settings;
+      renderSettings();
+    };
   $("#model").value = s.model;
   $("#effort").value = s.effort;
   let writer = w;
@@ -803,6 +1188,14 @@ function renderSettings() {
     workers: +$("#workers").value || 0,
     auto_update: $("#au").checked,
     api_key: $("#key").value,
+    auto_writer: $("#aw").value,
+    voice_provider: $("#vp").value,
+    edge_fallback: $("#edge").checked,
+    elevenlabs_key: $("#ekey").value,
+    elevenlabs_voice: $("#evoice").value,
+    watermark: $("#wm").value,
+    gpu_encode: $("#gpu").checked,
+    allow_repeat: $("#rep").checked,
   });
   $("#save").onclick = async () => {
     try {
@@ -902,15 +1295,15 @@ async function start() {
       renderSetup();
       show("setup");
     } else {
-      renderHome();
-      show("home");
+      renderAuto();
+      show("auto");
     }
     if (b.settings.auto_update) checkUpdate(false);
   } catch (e) {
     toast(e.message, true);
   }
   $("#btn-new").innerHTML = ic("plus") + "New film";
-  const navIcons = { home: "film", templates: "layout-template", settings: "settings" };
+  const navIcons = { auto: "wand-sparkles", home: "film", templates: "layout-template", settings: "settings" };
   $$(".nav-link").forEach((l) => (l.innerHTML = ic(navIcons[l.dataset.view]) + l.textContent));
   $("#btn-new").onclick = () => {
     renderHome();
@@ -921,7 +1314,8 @@ async function start() {
       (a.onclick = async (e) => {
         e.preventDefault();
         const v = a.dataset.view;
-        if (v === "home") await goHome();
+        if (v === "auto") await goAuto();
+        else if (v === "home") await goHome();
         else if (v === "templates") {
           await renderTemplates();
           show("templates");

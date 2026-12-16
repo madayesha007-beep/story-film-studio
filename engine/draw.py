@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+import re
+from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -246,9 +248,10 @@ def aa_shape(frame, bbox, draw_fn, color, ss=3, opacity=1.0):
     paste_color(frame, im, x0, y0, color, opacity)
 
 
-HEART_ITEMS = {"letter", "ring", "photo", "flowers", "gift", "teddy"}
+HEART_ITEMS = {"letter", "ring", "photo", "flowers", "gift", "teddy", "trophy", "medal"}
 ITEM_TYPES = sorted(
-    HEART_ITEMS | {"phone", "cash", "bills", "suitcase", "candle", "cup", "keys", "umbrella", "bag", "ball", "medicine"}
+    HEART_ITEMS
+    | {"phone", "cash", "bills", "suitcase", "candle", "cup", "keys", "umbrella", "bag", "ball", "medicine", "book", "shoes"}
 )
 
 
@@ -272,6 +275,10 @@ def item_size(kind):
         "bag": (44, 40),
         "ball": (34, 34),
         "medicine": (20, 32),
+        "trophy": (40, 56),
+        "medal": (26, 40),
+        "book": (40, 30),
+        "shoes": (56, 20),
     }.get(kind, (30, 30))
 
 
@@ -450,6 +457,58 @@ def draw_item(frame, cam, kind, x, y, heart_rgb, opacity=1.0, held=False, lit=0.
             d.ellipse((a[0], a[1], b[0], b[1]), outline=255, width=int(lw * 0.8 * k))
 
         aa_shape(frame, bb, f, col, opacity=opacity)
+    elif kind == "trophy":
+
+        def f(d, P, k):
+            w_, h_ = sx1 - sx0, sy1 - sy0
+            cx = (sx0 + sx1) / 2
+            d.pieslice((*P(sx0 + w_ * 0.12, sy0 - h_ * 0.35), *P(sx1 - w_ * 0.12, sy0 + h_ * 0.55)), 0, 180, fill=255)
+            for side in (-1, 1):
+                a0 = P(cx + side * w_ * 0.5, sy0 + h_ * 0.02)
+                d.ellipse(
+                    (a0[0] - w_ * 0.16 * k, a0[1], a0[0] + w_ * 0.16 * k, a0[1] + h_ * 0.3 * k),
+                    outline=255,
+                    width=int(lw * 0.6 * k),
+                )
+            rect(d, P, k, cx - w_ * 0.07, sy0 + h_ * 0.5, cx + w_ * 0.07, sy0 + h_ * 0.8, fill=255)
+            rect(d, P, k, sx0 + w_ * 0.18, sy0 + h_ * 0.8, sx1 - w_ * 0.18, sy1, fill=255, r=lw * 0.3)
+
+        aa_shape(frame, bb, f, col, opacity=opacity)
+    elif kind == "medal":
+
+        def f(d, P, k):
+            cx = (sx0 + sx1) / 2
+            d.polygon([P(sx0, sy0), P(cx, sy0 + (sy1 - sy0) * 0.5), P(sx1, sy0)], outline=255, width=int(lw * 0.6 * k))
+            c = P(cx, sy0 + (sy1 - sy0) * 0.72)
+            r = (sx1 - sx0) * 0.42 * k
+            d.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill=255)
+
+        aa_shape(frame, bb, f, col, opacity=opacity)
+    elif kind == "book":
+
+        def f(d, P, k):
+            rect(d, P, k, sx0, sy0, sx1, sy1, fill=255, r=lw * 0.3)
+            d.line([P((sx0 + sx1) / 2, sy0 + lw), P((sx0 + sx1) / 2, sy1 - lw)], fill=0, width=int(lw * 0.5 * k))
+
+        aa_shape(frame, bb, f, col, opacity=opacity)
+    elif kind == "shoes":
+
+        def f(d, P, k):
+            for off in (0.0, 0.5):
+                x0_ = sx0 + (sx1 - sx0) * off
+                x1_ = x0_ + (sx1 - sx0) * 0.46
+                d.polygon(
+                    [
+                        P(x0_, sy1),
+                        P(x0_, sy0 + (sy1 - sy0) * 0.2),
+                        P(x0_ + (x1_ - x0_) * 0.45, sy0 + (sy1 - sy0) * 0.2),
+                        P(x1_, sy0 + (sy1 - sy0) * 0.6),
+                        P(x1_, sy1),
+                    ],
+                    fill=255,
+                )
+
+        aa_shape(frame, bb, f, col, opacity=opacity)
 
 
 # ---------------------------------------------------------------- text
@@ -468,10 +527,39 @@ def wrap(text, fnt, max_w, max_lines=2):
     return lines
 
 
+_ARABIC = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
+
+
+@lru_cache(maxsize=1)
+def _has_raqm() -> bool:
+    from PIL import features
+
+    try:
+        return bool(features.check("raqm"))
+    except Exception:
+        return False
+
+
+@lru_cache(maxsize=4096)
+def shape_text(text: str) -> str:
+    """Urdu/Arabic without libraqm (some Windows Pillow builds): join the letters and order them right-to-left
+    with arabic-reshaper + python-bidi. With raqm, Pillow shapes the text itself and this returns it unchanged."""
+    if not text or _has_raqm() or not _ARABIC.search(text):
+        return text
+    try:
+        import arabic_reshaper
+        from bidi.algorithm import get_display
+
+        return get_display(arabic_reshaper.reshape(text))
+    except Exception:
+        return text
+
+
 def draw_text_center(img, text, fnt, cx, y, fill=(255, 255, 255), stroke=0, stroke_fill=(0, 0, 0), opacity=1.0, anchor="ma"):
     """Solid text (no glow). Opacity via alpha mask so edges stay crisp."""
     if opacity <= 0.01 or not text:
         return None
+    text = shape_text(text)
     d = ImageDraw.Draw(img)
     cx, y = float(cx), float(y)
     bbox = [int(math.floor(v)) for v in d.textbbox((cx, y), text, font=fnt, anchor=anchor, stroke_width=stroke)]

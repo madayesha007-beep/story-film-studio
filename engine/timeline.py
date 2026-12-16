@@ -101,6 +101,12 @@ def validate(tl: dict) -> list[str]:
             v.err(cp, "needs at least one scene")
         for si, sc in enumerate(scenes):
             sp = f"{cp}.scenes[{si}]"
+            if sc.get("word_card") is not None:
+                if not str(sc["word_card"]).strip():
+                    v.err(sp, "word_card needs text")
+                continue
+            if sc.get("palette") is not None and _palette(sc["palette"]) is None:
+                v.err(sp, "palette must be a palette name or {'glow': '#hex', 'bg': '#hex'}")
             sid = sc.get("id", f"c{ci}s{si}")
             if sid in scene_ids:
                 v.err(sp, f"duplicate scene id '{sid}'")
@@ -231,6 +237,73 @@ def _validate_action(v, p, act, st, actors, oids):
         v.err(p, "an action needs one of: actor, object, set, fx")
 
 
+def _palette(v):
+    """Palette name (engine.auto.palettes) or {"glow": "#hex", "bg": "#hex"} -> {"glow": rgb, "bg": rgb, "name"}."""
+    from .auto.palettes import PALETTES, hex_rgb
+
+    try:
+        if isinstance(v, str) and v in PALETTES:
+            d = PALETTES[v]
+            return {"name": v, "glow": list(hex_rgb(d["glow"])), "bg": list(hex_rgb(d["bg"]))}
+        if isinstance(v, dict) and v.get("glow"):
+            return {
+                "name": v.get("name", "custom"),
+                "glow": list(parse_colors(v["glow"])[0]),
+                "bg": list(parse_colors(v.get("bg", "#07090F"))[0]),
+            }
+    except Exception:
+        return None
+    return None
+
+
+def _color(v):
+    if v is None:
+        return None
+    p = _palette(v)
+    if p:
+        return p["glow"]
+    try:
+        return list(parse_colors(v)[0])
+    except Exception:
+        return None
+
+
+def _place_captions(captions, chunks, start, dur, words_rel, accent=None):
+    """Time caption chunks inside one voiced sentence: by word timestamps when known, else by characters."""
+    accent = [a for a in (accent or []) if a]
+    n_words = [len(" ".join(c).split()) for c in chunks]
+    if words_rel and sum(n_words) == len(words_rel):
+        i = 0
+        bounds = []
+        for k in n_words:
+            bounds.append((words_rel[i][1], words_rel[i + k - 1][2]))
+            i += k
+        for j, (c, (a, _b)) in enumerate(zip(chunks, bounds)):
+            t0 = start + max(0.0, a - 0.04)  # appear with the first word (40 ms early reads as in sync)
+            t1 = start + (bounds[j + 1][0] if j + 1 < len(bounds) else dur)
+            captions.append({"t0": round(t0, 3), "t1": round(t1, 3), "lines": c, "accent": accent})
+        return
+    total_chars = sum(len(" ".join(c)) for c in chunks) or 1
+    ct = start
+    for c in chunks:
+        cd = dur * len(" ".join(c)) / total_chars
+        captions.append({"t0": round(ct, 3), "t1": round(ct + cd, 3), "lines": c, "accent": accent})
+        ct += cd
+
+
+def phrase_chunks(sentence, max_words=4):
+    """Shorts captions: one short phrase at a time (break at commas, else every ~4 words)."""
+    out = []
+    for part in re.split(r"(?<=[,;:—])\s+", sentence.strip()):
+        ws = part.split()
+        while len(ws) > max_words + 1:
+            out.append(ws[:max_words])
+            ws = ws[max_words:]
+        if ws:
+            out.append(ws)
+    return [[" ".join(c)] for c in out]
+
+
 # --------------------------------------------------------------------------- text helpers
 def split_sentences(text):
     text = re.sub(r"\s+", " ", text).strip()
@@ -294,18 +367,40 @@ def compile_plan(tl: dict, project: Path, log=print) -> dict:
     cast = tl["cast"]
     protagonist = next(k for k, c in cast.items() if c.get("protagonist"))
 
+    q_secs = float(tl.get("question_seconds", QUESTION))
+    end_secs = float(tl.get("end_seconds", END_CARD))
+    cap_style = tl.get("captions", {}) or {}
     voice_clips, captions, events, segments = [], [], [], []
     music_map, music_marks, ambience, chapter_marks = [], [], [], []
     clips_audio = {}
 
+    provider = tl.get("_voice_provider")  # engine.auto.voice provider chain (optional)
+
     def add_clip(text, voice, speed, t, kind, actor=None, pan=0.0):
-        x = tts.synth(text, voice, speed, lang, cache)
+        if provider is not None:
+            x, words_t = provider.synth(text, voice, speed, lang, cache)
+        else:
+            x = tts.synth(text, voice, speed, lang, cache)
+            words_t = None
         cid = f"v{len(voice_clips):04d}"
         clips_audio[cid] = x
         dur = len(x) / 48000.0
         voice_clips.append(
-            {"id": cid, "t": round(t, 4), "dur": round(dur, 4), "kind": kind, "actor": actor, "pan": pan, "text": text}
+            {
+                "id": cid,
+                "t": round(t, 4),
+                "dur": round(dur, 4),
+                "kind": kind,
+                "actor": actor,
+                "pan": pan,
+                "text": text,
+                "voice": voice,
+                "speed": speed,
+            }
         )
+        if words_t:
+            voice_clips[-1]["words"] = [[w, round(t + a, 3), round(t + b, 3)] for w, a, b in words_t]
+        add_clip.last = words_t
         return dur
 
     def ev(t, name, gain=0.0, pan=0.0, env="room", **params):
@@ -323,7 +418,7 @@ def compile_plan(tl: dict, project: Path, log=print) -> dict:
         )
         for ch in tl["chapters"]
         for sc in ch["scenes"]
-        for b in sc["beats"]
+        for b in sc.get("beats", [])
     )
     done = [0]
 
@@ -353,6 +448,22 @@ def compile_plan(tl: dict, project: Path, log=print) -> dict:
             }
         )
         for si, sc in enumerate(ch["scenes"]):
+            if sc.get("word_card") is not None:
+                dur = float(sc.get("dur", 1.1))
+                segments.append(
+                    {
+                        "kind": "card",
+                        "type": "word",
+                        "t0": t,
+                        "t1": t + dur,
+                        "text": str(sc["word_card"]),
+                        "color": _color(sc.get("palette")) or None,
+                    }
+                )
+                ev(t + 0.02, "whoosh", -6, env="none")
+                ev(t + 0.12, "sub_hit", -9, env="none")
+                t += dur
+                continue
             seg, t, glow_now = _compile_scene(
                 tl,
                 sc,
@@ -384,19 +495,19 @@ def compile_plan(tl: dict, project: Path, log=print) -> dict:
             t += TITLE_CARD
         music_map.append({"t0": ch_start, "t1": t, "mood": mood, "chapter": ci})
     q = tl["question"]
-    segments.append({"kind": "card", "type": "question", "t0": t, "t1": t + QUESTION, "text": q["text"], "key": q["key"]})
+    segments.append({"kind": "card", "type": "question", "t0": t, "t1": t + q_secs, "text": q["text"], "key": q["key"]})
     ev(t + 0.25, "boom", -8, env="none")
     music_map.append(
         {
             "t0": t,
-            "t1": t + QUESTION + END_CARD,
+            "t1": t + q_secs + end_secs,
             "mood": tl["chapters"][-1].get("outro_mood", tl["chapters"][-1].get("mood", "hope")),
             "chapter": "outro",
         }
     )
-    t += QUESTION
-    segments.append({"kind": "card", "type": "end", "t0": t, "t1": t + END_CARD})
-    t += END_CARD
+    t += q_secs
+    segments.append({"kind": "card", "type": "end", "t0": t, "t1": t + end_secs})
+    t += end_secs
     total = t
 
     plan = {
@@ -423,6 +534,13 @@ def compile_plan(tl: dict, project: Path, log=print) -> dict:
         "thumbnails": tl.get("thumbnails"),
         "youtube": tl.get("youtube", {}),
         "safety_card": bool(tl.get("safety_card", False)),
+        "end_text": tl.get("end_text"),
+        "end_sub": tl.get("end_sub"),
+        "channel": tl.get("channel"),
+        "xfade": float(tl.get("xfade", 0.7)),
+        "captions_style": {"position": cap_style.get("position", "bottom"), "mode": cap_style.get("mode", "sentence")},
+        "mix": tl.get("mix") or {},
+        "grade": bool(tl.get("grade", False)),
     }
     return plan, clips_audio
 
@@ -466,6 +584,8 @@ def _compile_scene(
         if age == "old" and "cane" not in markers and c.get("cane", True):
             markers.append("cane")
         actors[aid] = {
+            "label": c.get("label"),
+            "glow_color": _color(c.get("glow")),
             "x": anchor_x(st, a.get("at", "center")),
             "pose": a.get("pose", "stand"),
             "face": -1.0 if a.get("face", "right") == "left" else 1.0,
@@ -517,6 +637,9 @@ def _compile_scene(
         "glow_kf": [],
         "camera_kf": [],
         "chapter": ci,
+        "palette": _palette(sc.get("palette")) if sc.get("palette") is not None else None,
+        "cards": [],
+        "rack": None,
     }
     g0 = float(sc.get("glow", glow_now))
     scd["glow_kf"].append([t0, g0])
@@ -528,23 +651,20 @@ def _compile_scene(
     beat_marks = []
     for _bi, b in enumerate(sc["beats"]):
         tb = t
-        cur = tb + BEAT_LEAD
+        cur = tb + float(b.get("lead", tl.get("lead", BEAT_LEAD)))
+        gscale = float(b.get("gap_scale", tl.get("gap_scale", 1.0)))
         say = b.get("say", "")
         if say:
             for sent in split_sentences(say):
-                dur = add_clip(sent, n_voice, n_speed, cur, "narration")
+                dur = add_clip(sent, n_voice, round(n_speed * float(b.get("speed_scale", 1.0)), 3), cur, "narration")
                 done[0] += 1
                 if done[0] % 10 == 0 or done[0] == total_sent:
                     log(f"  narration {done[0]}/{total_sent}")
-                chunks = caption_chunks(sent)
-                total_chars = sum(len(" ".join(c)) for c in chunks) or 1
-                ct = cur
-                for c in chunks:
-                    cd = dur * len(" ".join(c)) / total_chars
-                    captions.append({"t0": round(ct, 3), "t1": round(ct + cd, 3), "lines": c})
-                    ct += cd
-                cur += dur + _gap_after(sent)
-            cur -= _gap_after(split_sentences(say)[-1])
+                mode = (tl.get("captions") or {}).get("mode", "sentence")
+                chunks = phrase_chunks(sent) if mode == "phrase" else caption_chunks(sent)
+                _place_captions(captions, chunks, cur, dur, getattr(add_clip, "last", None), b.get("accent"))
+                cur += dur + _gap_after(sent) * gscale
+            cur -= _gap_after(split_sentences(say)[-1]) * gscale
         ln = b.get("line")
         if ln and ln.get("via"):
             aid = ln["actor"]
@@ -584,7 +704,7 @@ def _compile_scene(
                 cur += dur
             else:
                 pass  # placed after beat end is known
-        end = cur + float(b.get("pause", 0.5))
+        end = cur + float(b.get("pause", tl.get("pause", 0.5)))
         if b.get("hold"):
             end = max(end, tb + float(b["hold"]))
         if ln and not ln.get("speak"):
@@ -607,6 +727,8 @@ def _compile_scene(
             music_marks.append({"t": tb + float(b.get("music_at", 0.0)), "kind": b["music"]})
         if b.get("camera"):
             scd.setdefault("_cam_overrides", []).append((tb, b["camera"], end))
+        if isinstance(b.get("card"), dict):
+            scd["cards"].append([round(tb + 0.15, 3), round(end, 3), b["card"]])
         t = end
     scd["t1"] = t
     scd["glow_kf"].sort(key=lambda k: k[0])
@@ -649,6 +771,25 @@ def _build_camera(scd, sc, t0, t1):
         kf = [[t0, 1.1, None, 0.0, -170.0], [t1, 1.1, None, 0.0, 170.0]]
     elif preset == "drift":
         kf = [[t0, 1.05, focus, 0.2, -50.0], [t1, 1.06, focus, 0.2, 50.0]]
+    elif preset == "drift_right":
+        kf = [[t0, 1.06, focus, 0.2, 50.0], [t1, 1.05, focus, 0.2, -50.0]]
+    elif preset == "hold":
+        kf = [[t0, 1.06, focus, 0.35, 0.0], [t1, 1.07, focus, 0.35, 0.0]]
+    elif preset == "rack_focus":
+        kf = [[t0, 1.1, focus, 0.5, 0.0], [t1, 1.12, focus, 0.5, 0.0]]
+        scd["rack"] = [t0, 1.2]
+    if sc.get("cut_every"):  # Shorts: hard cuts between framings every <= cut_every seconds
+        step = float(sc["cut_every"])
+        frames = [(1.0, focus, 0.0, 0.0), (1.2, focus, 0.75, 0.0), (1.1, focus, 0.5, -60.0), (1.24, focus, 0.8, 40.0)]
+        kf, tt, k = [], t0, 0
+        while tt < t1:
+            z, f, w, dx = frames[k % len(frames)]
+            if kf:
+                kf.append([tt - 0.001] + kf[-1][1:])
+            kf.append([tt, z, f, w, dx])
+            tt += step
+            k += 1
+        kf.append([t1] + kf[-1][1:])
     for tb, cam, tend in scd.get("_cam_overrides", []):
         rt = SceneRT({**scd, "camera_kf": kf})
         z, cx, _ = rt.camera(tb)
@@ -757,16 +898,16 @@ def _apply_actions(scd, actions, st):
                 bpm = float(act.get("bpm", 72 if d == "beat" else 44))
                 scd["monitor"].append([t, d, bpm])
             elif feat == "car":
-                scd["cars"].append([t, act.get("dir", "right")])
+                scd["cars"].append([t, act.get("dir", "right"), act.get("kind", "car")])
             elif feat == "train":
                 scd["trains"].append([t, d])
         elif "fx" in act:
             if act["fx"] == "lightning":
-                scd["flashes"].append([t])
+                scd["flashes"].append([t, None, "lightning"])
             elif act["fx"] == "shake":
                 scd["shakes"].append([t, float(act.get("amp", 1.0))])
             elif act["fx"] == "flash":
-                scd["flashes"].append([t])
+                scd["flashes"].append([t, _color(act.get("color")), "flash"])
     for a in A.values():
         for k in ("poses", "turns", "fades", "holds", "surfaces"):
             a[k].sort(key=lambda e: e[0])
@@ -803,6 +944,10 @@ ITEM_SOUND = {
     "umbrella": "cloth_small",
     "ball": "cloth_small",
     "candle": "cloth_small",
+    "trophy": "cup_down",
+    "medal": "keys",
+    "book": "paper",
+    "shoes": "cloth_small",
 }
 DROP_SOUND = {
     "ring": "ring_drop",
@@ -919,12 +1064,15 @@ def _derive_events(scd, rt, ev, st):
     for t, state, _bpm in scd["monitor"]:
         if state == "flatline":
             ev(t, "flatline", -6.0, pan(1440), env, dur=6.0)
-    for t, d in scd["cars"]:
-        ev(t, "car_pass", -2.0, 0.0, "outdoor", dir=d, dur=CAR_DUR)
+    for t, d, *_k in scd["cars"]:
+        ev(t, "car_pass", -2.0 + (2.0 if _k and _k[0] in ("truck", "bus") else 0.0), 0.0, "outdoor", dir=d, dur=CAR_DUR)
     for t, kind in scd["trains"]:
         ev(t, "train_" + kind, -1.0, 0.0, "hall")
-    for (t,) in scd["flashes"]:
-        ev(t + 0.7, "thunder", 0.0, 0.0, "outdoor")
+    for t, _col, kind in scd["flashes"]:
+        if kind == "lightning":
+            ev(t + 0.7, "thunder", 0.0, 0.0, "outdoor")
+        else:
+            ev(t, "whoosh", -6.0, 0.0, "none")
     for t, amp in scd["shakes"]:
         ev(t, "sub_hit", -4.0 + 3 * min(1.0, amp), 0.0, "none")
 

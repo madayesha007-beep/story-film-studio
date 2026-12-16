@@ -1,0 +1,6 @@
+{
+  "_comment": "Names a generated story must not use (spec 4.4 and 10). Matched as whole words, case-insensitive.",
+  "brands": ["Nike", "Adidas", "Apple", "iPhone", "iPad", "Samsung", "Google", "YouTube", "Instagram", "TikTok", "Facebook", "WhatsApp", "Snapchat", "Twitter", "Netflix", "Amazon", "Tesla", "Coca-Cola", "Coke", "Pepsi", "McDonald's", "Starbucks", "Disney", "Marvel", "PlayStation", "Xbox", "Nintendo", "Fortnite", "Minecraft", "Uber", "Spotify", "Rolex", "Gucci", "Ferrari", "BMW", "Mercedes", "Toyota", "Walmart", "Microsoft", "OpenAI", "ChatGPT"],
+  "people": ["Elon Musk", "Jeff Bezos", "Bill Gates", "Steve Jobs", "Mark Zuckerberg", "Taylor Swift", "Beyonce", "Drake", "Kanye", "Michael Jordan", "LeBron James", "Kobe Bryant", "Cristiano Ronaldo", "Ronaldo", "Lionel Messi", "Messi", "Usain Bolt", "Oprah", "Obama", "Donald Trump", "Trump", "Joe Biden", "Biden", "Shah Rukh Khan", "Imran Khan", "Virat Kohli", "Mr Beast", "MrBeast", "Einstein", "Gandhi", "Martin Luther King"],
+  "sensitive": ["cure cancer", "miracle cure", "stop taking your medication", "dosage", "vaccine", "diagnosis", "bitcoin", "crypto", "stock market", "stocks", "invest your", "get rich", "forex", "election", "vote for", "democrat", "republican", "political party", "suicide method"]
+}

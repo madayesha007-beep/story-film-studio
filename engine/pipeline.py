@@ -78,7 +78,7 @@ def build(
     master = audio_dir / "master.wav"
     log("Mixing narration, music, sound effects and ambience ...")
     stems, used = mix.build_stems(pl, clips, log)
-    mixed = mix.mixdown(stems)
+    mixed = mix.mixdown(stems, pl.get("mix"))
     audio_dir.mkdir(exist_ok=True)
     loud = mix.master(mixed, project / "build", master, log)
     del mixed

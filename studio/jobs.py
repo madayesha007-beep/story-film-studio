@@ -31,6 +31,7 @@ class Job:
         self.paste = None  # copy & paste mode: {"prompt": ..., "fresh": bool, "n": count}
         self._paste_cb = None
         self._paste_n = 0
+        self.extra = {}  # job-specific live data for the UI (e.g. per-stage progress)
 
     def log(self, msg):
         for line in str(msg).splitlines() or [""]:
@@ -77,6 +78,7 @@ class Job:
             "error": self.error,
             "elapsed": round((self.finished or time.time()) - self.started),
             "paste": self.paste,
+            "extra": self.extra,
         }
 
 

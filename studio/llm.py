@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -36,7 +37,9 @@ def make_writer(settings: dict, job=None):
     if kind == "claude":
         return Claude(settings)
     if kind == "gemini":
-        return GeminiWriter(settings)
+        w = GeminiWriter(settings)
+        w.log = getattr(job, "log", None)
+        return w
     return ManualWriter(job)
 
 
@@ -44,6 +47,8 @@ class _Base:
     name = "writer"
     free = True
     chunked = True  # plan the film chapter by chapter (short answers)
+
+    log = None  # optional callable(str) for progress notes (retries, fallbacks)
 
     def __init__(self):
         self.usage = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
@@ -137,31 +142,61 @@ GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 GEMINI_DEFAULT = "gemini-flash-latest"
 
 
-def _gemini_request(url, key, body=None, timeout=300):
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method="POST" if data else "GET")
-    req.add_header("x-goog-api-key", key)
-    if data:
-        req.add_header("Content-Type", "application/json")
+GEMINI_BUSY = (500, 502, 503, 504)
+GEMINI_BACKOFF = (4, 10, 25)  # seconds between attempts while Google is busy
+GEMINI_FALLBACK_MODELS = ("gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.0-flash")
+
+
+class GeminiBusy(LLMError):
+    """Google answered 5xx/429 on every attempt (temporary)."""
+
+
+def _gemini_error(e: urllib.error.HTTPError) -> LLMError:
     try:
-        return urllib.request.urlopen(req, timeout=timeout)
-    except urllib.error.HTTPError as e:
+        detail = json.loads(e.read().decode()).get("error", {}).get("message", "")
+    except Exception:
+        detail = ""
+    if e.code in (400, 401, 403) and ("API key" in detail or "API_KEY" in detail or e.code in (401, 403)):
+        return LLMError("The Gemini key was rejected. Open Settings and paste the key from aistudio.google.com/apikey.")
+    if e.code == 429:
+        return GeminiBusy(
+            "Gemini's free limit is used up for now. Wait a little (limits reset daily), "
+            "or switch Settings > AI writer to copy & paste."
+        )
+    if e.code == 404:
+        return LLMError("That Gemini model isn't available for this key. Settings > Gemini model > Refresh list.")
+    if e.code in GEMINI_BUSY:
+        return GeminiBusy(
+            f"Google's Gemini servers are busy (error {e.code}) and stayed busy after several tries. "
+            "Your work is saved: wait a few minutes and click the same button again, pick another model in "
+            "Settings > Gemini model, or switch to copy & paste."
+        )
+    return LLMError(f"Gemini error {e.code}: {detail or e.reason}")
+
+
+def _gemini_request(url, key, body=None, timeout=300, log=None):
+    """POST/GET with automatic retries while Google is busy (5xx) or rate-limited (429)."""
+    data = json.dumps(body).encode() if body is not None else None
+    last = None
+    for attempt in range(len(GEMINI_BACKOFF) + 1):
+        req = urllib.request.Request(url, data=data, method="POST" if data else "GET")
+        req.add_header("x-goog-api-key", key)
+        if data:
+            req.add_header("Content-Type", "application/json")
         try:
-            detail = json.loads(e.read().decode()).get("error", {}).get("message", "")
-        except Exception:
-            detail = ""
-        if e.code in (400, 401, 403) and ("API key" in detail or "API_KEY" in detail or e.code in (401, 403)):
-            raise LLMError("The Gemini key was rejected. Open Settings and paste the key from aistudio.google.com/apikey.")
-        if e.code == 429:
-            raise LLMError(
-                "Gemini's free limit is used up for now. Wait a little (limits reset daily), "
-                "or switch Settings > AI writer to copy & paste."
-            )
-        if e.code == 404:
-            raise LLMError("That Gemini model isn't available for this key. Settings > Gemini model > Refresh list.")
-        raise LLMError(f"Gemini error {e.code}: {detail or e.reason}")
-    except urllib.error.URLError as e:
-        raise LLMError(f"Can't reach Google Gemini. Check your internet connection ({e.reason}).")
+            return urllib.request.urlopen(req, timeout=timeout)
+        except urllib.error.HTTPError as e:
+            err = _gemini_error(e)
+            if not isinstance(err, GeminiBusy) or attempt == len(GEMINI_BACKOFF):
+                raise err
+            last = err
+            wait = GEMINI_BACKOFF[attempt] * (3 if e.code == 429 else 1)
+            if log:
+                log(f"Gemini is busy (error {e.code}); trying again in {wait} s ...")
+            time.sleep(wait)
+        except urllib.error.URLError as e:
+            raise LLMError(f"Can't reach Google Gemini. Check your internet connection ({e.reason}).")
+    raise last or LLMError("Gemini did not answer")
 
 
 def gemini_models(key: str) -> list:
@@ -192,6 +227,25 @@ class GeminiWriter(_Base):
             raise LLMError("No Gemini key is set. Open Settings, choose 'Free - Google Gemini key' and paste your free key.")
 
     def ask(self, system, user, history=None, effort=None, on_text=None, max_tokens=64000) -> str:
+        """Ask the chosen model; if Google stays busy, fall back to lighter models (own free quota)."""
+        models = [self.model] + [m for m in GEMINI_FALLBACK_MODELS if m != self.model]
+        busy = None
+        for model in models:
+            try:
+                text = self._ask_model(model, system, user, history, on_text, max_tokens)
+                if model != self.model and self.log:
+                    self.log(f"(answered by {model} because {self.model} was busy)")
+                return text
+            except GeminiBusy as e:
+                busy = e
+                if self.log:
+                    self.log(f"{model} is still busy, switching to the next Gemini model ...")
+            except LLMError as e:
+                if model == self.model or "isn't available" not in str(e):
+                    raise
+        raise busy
+
+    def _ask_model(self, model, system, user, history, on_text, max_tokens) -> str:
         contents = []
         for m in history or []:
             contents.append({"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]})
@@ -201,9 +255,9 @@ class GeminiWriter(_Base):
             "contents": contents,
             "generationConfig": {"maxOutputTokens": min(max_tokens, 65536), "temperature": 0.9},
         }
-        url = f"{GEMINI_BASE}/models/{urllib.parse.quote(self.model)}:streamGenerateContent?alt=sse"
+        url = f"{GEMINI_BASE}/models/{urllib.parse.quote(model)}:streamGenerateContent?alt=sse"
         parts, finish, blocked = [], None, None
-        with _gemini_request(url, self.key, body) as r:
+        with _gemini_request(url, self.key, body, log=self.log) as r:
             for raw in r:
                 line = raw.decode("utf-8", "replace").strip()
                 if not line.startswith("data:"):

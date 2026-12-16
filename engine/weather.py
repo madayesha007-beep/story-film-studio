@@ -157,6 +157,53 @@ def _dust(img, t):
         d.ellipse((x - r, y - r, x + r, y + r), fill=(v, v, v + 4))
 
 
+def _fireflies(img, t, col=(200, 255, 140)):
+    """Slow wandering points that blink on and off."""
+    W, H = img.size
+    S = _seeds("fireflies", 22)
+    for i in range(22):
+        a, b, c, e, f, g = S[i]
+        x = (a * W + math.sin(t * (0.21 + 0.2 * c) + i) * W * 0.06) % W
+        y = H * (0.25 + 0.6 * b) + math.sin(t * (0.33 + 0.2 * e) + i * 2.1) * H * 0.05
+        blink = max(0.0, math.sin(t * (0.9 + 0.8 * f) + i * 1.3)) ** 2
+        if blink < 0.03:
+            continue
+        spr = _bokeh_sprite(W / 1920 * (5 + 5 * g))
+        m = spr.point(lambda v, k=0.75 * blink: int(v * k))
+        img.paste(col, (int(x - spr.width / 2), int(y - spr.height / 2)), m)
+
+
+@lru_cache(maxsize=4)
+def _rays_tex(W, H):
+    ys, xs = np.mgrid[0:H, 0:W].astype(np.float32)
+    ang = np.arctan2(ys + H * 0.25, xs - W * 0.15)
+    beams = (np.sin(ang * 26.0) * 0.5 + 0.5) ** 6 + 0.6 * (np.sin(ang * 11.0 + 1.7) * 0.5 + 0.5) ** 8
+    fall = np.clip(1.0 - np.hypot(xs - W * 0.15, ys + H * 0.25) / (W * 1.25), 0, 1) ** 1.6
+    return Image.fromarray(np.clip(beams * fall * 120, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(W / 300))
+
+
+def _rays(img, t, col=(255, 226, 170)):
+    """God rays from the upper left, gently breathing."""
+    W, H = img.size
+    tex = _rays_tex(W, H)
+    k = 0.7 + 0.3 * math.sin(t * 0.4)
+    img.paste(col, (0, 0), tex.point(lambda v: int(v * k)))
+
+
+def _motes(img, t):
+    """Dust visible in a lit room (stronger than the ever-present _dust)."""
+    W, H = img.size
+    S = _seeds("motes", 60)
+    d = ImageDraw.Draw(img)
+    for i in range(60):
+        a, b, c, e, f, g = S[i]
+        x = (a * W + t * W * 0.01 * (0.3 + c) + math.sin(t * 0.3 + i) * W * 0.015) % W
+        y = (b * H + t * H * 0.006 * (0.2 + e)) % H
+        r = W / 1920 * (1.2 + 2.2 * f)
+        v = int(90 + 80 * g * (0.6 + 0.4 * math.sin(t * 0.9 + i)))
+        d.ellipse((x - r, y - r, x + r, y + r), fill=(v, int(v * 0.92), int(v * 0.8)))
+
+
 def apply(img, weather, t, progress, windows_screen, exterior, ground_y):
     """Draw atmosphere for one frame. windows_screen: window rects in screen px (indoor rain/snow)."""
     if weather in ("rain", "heavy_rain"):
@@ -181,4 +228,11 @@ def apply(img, weather, t, progress, windows_screen, exterior, ground_y):
     elif weather == "sunrise":
         _sunrise(img, progress, ground_y / img.height)
         _specks(img, t, col=(255, 206, 150))
+    elif weather == "fireflies":
+        _fireflies(img, t)
+    elif weather == "rays":
+        _rays(img, t)
+        _specks(img, t, col=(255, 220, 170))
+    elif weather == "dust":
+        _motes(img, t)
     _dust(img, t)

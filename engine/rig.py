@@ -130,6 +130,7 @@ POSES = {
     "point": _pose(t=4, aF=(86, 86), aB=(-10, -4)),
     "hold_out": _pose(t=6, h=8, aF=(62, 76), aB=(-10, -4)),
     "hug": _pose(t=8, h=10, aF=(70, 118), aB=(62, 112), lF=(6, 2), lB=(-8, -3), tags=("hug",)),
+    "hold_hand": _pose(t=2, h=4, aF=(26, 10), aB=(-10, -4)),
     "arms_crossed": _pose(t=-2, h=-2, aF=("chest", 6, 4, 1), aB=("chest", 0, 10, 1)),
     "celebrate": _pose(t=-4, h=-18, aF=(160, 172), aB=(-160, -172)),
     "shrug": _pose(h=6, aF=(28, 118), aB=(-28, -118)),

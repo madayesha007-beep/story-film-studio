@@ -12,6 +12,7 @@ from pathlib import Path
 from engine.common import parse_colors
 
 from . import APP_NAME, __version__, updater, voice
+from . import autofilm as af
 from . import settings as cfg
 from . import templates as tpl
 from . import workflow as wf
@@ -44,6 +45,31 @@ def _open(path):
         subprocess.Popen(["xdg-open", path])
 
 
+def _system_check(projects_dir: Path) -> dict:
+    """Startup checks shown in the app: ffmpeg present and recent enough, free disk space."""
+    import re
+    import shutil
+
+    from engine.common import ffmpeg_bin, proc_kwargs
+
+    out = {"ffmpeg": None, "ffmpeg_ok": False, "free_gb": None}
+    try:
+        r = subprocess.run(
+            [ffmpeg_bin(), "-hide_banner", "-version"], capture_output=True, text=True, timeout=15, **proc_kwargs()
+        )
+        m = re.search(r"ffmpeg version (\S+)", r.stdout)
+        out["ffmpeg"] = m.group(1) if m else "unknown"
+        major = re.match(r"n?(\d+)", out["ffmpeg"] or "")
+        out["ffmpeg_ok"] = r.returncode == 0 and (not major or int(major.group(1)) >= 5)
+    except Exception as e:
+        out["ffmpeg_error"] = str(e)
+    try:
+        out["free_gb"] = round(shutil.disk_usage(projects_dir).free / 2**30, 1)
+    except OSError:
+        pass
+    return out
+
+
 class Api:
     def __init__(self):
         self._settings = cfg.load()
@@ -61,6 +87,9 @@ class Api:
             projects=wf.list_projects(self._projects_dir()),
             voice_ready=voice.ready(),
             busy=self._jobs.busy(),
+            auto=af.options(),
+            auto_projects=af.list_projects(self._projects_dir()),
+            system=_system_check(self._projects_dir()),
         )
 
     def _projects_dir(self):
@@ -71,9 +100,30 @@ class Api:
     def save_settings(self, values: dict):
         try:
             s = dict(self._settings)
-            for k in ("model", "effort", "projects_dir", "channel_name", "writer", "gemini_model"):
+            for k in (
+                "model",
+                "effort",
+                "projects_dir",
+                "channel_name",
+                "writer",
+                "gemini_model",
+                "auto_writer",
+                "voice",
+                "elevenlabs_voice",
+                "voice_provider",
+            ):
                 if values.get(k) not in (None, ""):
                     s[k] = values[k]
+            if "watermark" in values:
+                s["watermark"] = str(values.get("watermark") or "")[:40]
+            for k in ("edge_fallback", "gpu_encode", "allow_repeat"):
+                if k in values:
+                    s[k] = bool(values[k])
+            ekey = (values.get("elevenlabs_key") or "").strip()
+            if ekey:
+                s["elevenlabs_key"] = ekey
+            if values.get("clear_elevenlabs_key"):
+                s["elevenlabs_key"] = ""
             if "workers" in values:
                 s["workers"] = int(values.get("workers") or 0)
             if "auto_update" in values:
@@ -382,6 +432,115 @@ class Api:
             return {"installer": path}
 
         return self._start("update", None, run)
+
+    # ---------------------------------------------------------- one-click story videos (v1.2)
+    def auto_generate(self, params: dict):
+        """Theme (optional), minutes 3-11, format, tone, voice, palette -> finished MP4 + package (background job)."""
+        try:
+            p = {
+                "theme": (params.get("theme") or "").strip()[:200] or None,
+                "target_minutes": max(3, min(11, int(params.get("minutes") or 3))),
+                "format": params.get("format") if params.get("format") in ("long_16x9", "vertical_9x16", "both") else "long_16x9",
+                "tone": params.get("tone") or None,
+                "language": params.get("language") or "en",
+                "palette_mode": params.get("palette") or "auto",
+                "seed": int(params.get("seed") or __import__("time").time()) % 100000,
+                "teasers": params.get("teasers", True) is not False,
+            }
+            if params.get("voice"):
+                self._settings["voice"] = params["voice"]
+                cfg.save(self._settings)
+            pid = af.new_project(self._projects_dir(), p)
+        except Exception as e:
+            return _err(e)
+        return self._start("auto", pid, af.run_job, dict(self._settings), self._projects_dir(), pid)
+
+    def auto_resume(self, pid):
+        """Continue (or re-render after edits) from the last finished stage."""
+        try:
+            af.project_dir(self._projects_dir(), pid)
+        except Exception as e:
+            return _err(e)
+        return self._start("auto", pid, af.run_job, dict(self._settings), self._projects_dir(), pid)
+
+    def auto_projects(self):
+        return _ok(projects=af.list_projects(self._projects_dir()))
+
+    def auto_project(self, pid):
+        try:
+            d = af.details(self._projects_dir(), pid)
+            pk = d.get("package") or {}
+            d["thumbs"] = [_img(Path(t)) for t in pk.get("thumbnails", [])]
+            return _ok(project=d)
+        except Exception as e:
+            return _err(e)
+
+    def auto_save(self, pid, edits: dict):
+        try:
+            return _ok(**af.save_edits(self._projects_dir(), pid, edits or {}))
+        except Exception as e:
+            return _err(e)
+
+    def auto_delete(self, pid):
+        try:
+            af.delete_project(self._projects_dir(), pid)
+            return _ok()
+        except Exception as e:
+            return _err(e)
+
+    def auto_open(self, pid, what="output"):
+        try:
+            d = af.project_dir(self._projects_dir(), pid)
+            target = {"output": d / "output", "project": d, "log": LOGS}.get(what, d)
+            if what.startswith("file:"):
+                target = d / "output" / Path(what[5:]).name
+            _open(target if target.exists() else d)
+            return _ok()
+        except Exception as e:
+            return _err(e)
+
+    def auto_export(self, pid):
+        """Copy the deliverables to a folder the user picks."""
+        try:
+            import shutil
+
+            import webview
+
+            res = self._window.create_file_dialog(webview.FOLDER_DIALOG)
+            if not res:
+                return _ok(path=None)
+            d = af.project_dir(self._projects_dir(), pid)
+            dest = Path(res[0]) / pid
+            shutil.copytree(d / "output", dest, dirs_exist_ok=True)
+            _open(dest)
+            return _ok(path=str(dest))
+        except Exception as e:
+            return _err(e)
+
+    def auto_import_analytics(self, pid):
+        try:
+            import webview
+
+            res = self._window.create_file_dialog(webview.OPEN_DIALOG, file_types=("CSV files (*.csv)",))
+            if not res:
+                return _ok(result=None)
+            return _ok(result=af.import_analytics(self._projects_dir(), pid, Path(res[0])))
+        except Exception as e:
+            return _err(e)
+
+    def voice_preview(self, voice_id, lang="en"):
+        """A five-second sample as a data URL the window can play."""
+        try:
+            from engine.auto.voice import preview
+
+            from .paths import LOCAL
+
+            if not voice.ready():
+                return _err("Download the voices first (Settings > Voices).")
+            wav = preview(voice_id, lang, self._settings, LOCAL / "cache" / "voice_preview")
+            return _ok(audio="data:audio/wav;base64," + base64.b64encode(wav.read_bytes()).decode())
+        except Exception as e:
+            return _err(e)
 
     def pick_folder(self):
         try:

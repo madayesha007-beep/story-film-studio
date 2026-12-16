@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from . import draw, rig, weather
+from . import cards, draw, rig, weather
 from .common import BG, FPS, GROUND, FilmError, clamp, default_workers, ease_io, ffmpeg_bin, font, proc_kwargs
 from .scene import TRAIN_LEN, SceneRT
 from .sets import SETS, prerender
@@ -41,6 +41,8 @@ class Renderer:
         self.vig = self._vignette()
         self.black = Image.new("RGB", (W, H), BG)
         self._vcx = {}
+        self.xfade = float(plan.get("xfade", XFADE))
+        self.cap_style = plan.get("captions_style") or {"position": "bottom", "mode": "sentence"}
 
     # ------------------------------------------------------------ helpers
     def _vignette(self):
@@ -77,11 +79,12 @@ class Renderer:
             prev = self.segs[i - 1] if i > 0 else None
             nxt = self.segs[i + 1] if i + 1 < len(self.segs) else None
             dt0, dt1 = t - seg["t0"], seg["t1"] - t
-            if nxt is not None and dt1 < XFADE / 2 and nxt["kind"] == "scene" and nxt["scene"]["transition"] == "fade":
-                u = 0.5 - dt1 / XFADE
+            XF = self.xfade
+            if nxt is not None and dt1 < XF / 2 and nxt["kind"] == "scene" and nxt["scene"]["transition"] == "fade":
+                u = 0.5 - dt1 / XF
                 img = Image.blend(img, self.scene_img(nxt, t), ease_io(u))
-            elif prev is not None and dt0 < XFADE / 2 and prev["kind"] == "scene" and seg["scene"]["transition"] == "fade":
-                u = 0.5 + dt0 / XFADE
+            elif prev is not None and dt0 < XF / 2 and prev["kind"] == "scene" and seg["scene"]["transition"] == "fade":
+                u = 0.5 + dt0 / XF
                 img = Image.blend(self.scene_img(prev, t), img, ease_io(u))
             k = 1.0
             if prev is None or prev["kind"] == "card":
@@ -94,6 +97,7 @@ class Renderer:
             img = self.card_img(seg, t)
         img = Image.composite(img, self.black, self.vig)
         self.captions(img, t)
+        self.watermark(img)
         return img
 
     # ------------------------------------------------------------ scenes
@@ -153,10 +157,28 @@ class Renderer:
         else:
             weather._dust(img, t)
         self.lines(img, rt, sc, cam, t)
-        fl = rt.flash(t)
+        if sc.get("palette") and self.plan.get("grade"):
+            img = self.grade(img, sc["palette"])
+        self.ui_cards(img, rt, sc, cam, t)
+        fl, fcol = rt.flash(t)
         if fl > 0.01:
-            img = Image.blend(img, Image.new("RGB", img.size, (205, 215, 240)), fl * 0.55)
+            img = Image.blend(
+                img, Image.new("RGB", img.size, tuple(fcol) if fcol else (205, 215, 240)), fl * (0.42 if fcol else 0.55)
+            )
+        rb = rt.rack_blur(t)
+        if rb > 0.01:
+            img = img.filter(ImageFilter.GaussianBlur(self.W / 160 * rb))
         return img
+
+    def grade(self, img, pal):
+        """Colour = emotion: tint the shadows toward the palette background and the lights toward its glow."""
+        a = np.asarray(img, np.float32)
+        lum = a.mean(axis=2, keepdims=True) / 255.0
+        bg = np.array(pal["bg"], np.float32)
+        gl = np.array(pal["glow"], np.float32) / 255.0
+        shadow = (1.0 - lum) ** 2
+        out = a * (0.86 + 0.14 * gl) + bg * shadow * 1.6
+        return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
 
     def features(self, img, rt, sc, cam, t, sd):
         d = ImageDraw.Draw(img)
@@ -200,9 +222,13 @@ class Renderer:
             d.ellipse([cam.p(kx - 5, 760 - 5), cam.p(kx + 5, 760 + 5)], fill=(120, 110, 96))
         car = rt.car_x(t) if sc["cars"] else None
         if car:
-            x, dirn = car
+            x, dirn, kind = car
             yb = sd.features.get("road", GROUND - 66)
-            s = 0.62
+            s = 0.62 if kind == "car" else 0.8
+            if kind in ("truck", "bus"):
+                self.big_vehicle(img, d, cam, x, yb, dirn, kind)
+                car = None
+        if car:
             body = [
                 (x - 150 * s, yb - 26 * s),
                 (x + 150 * s, yb - 26 * s),
@@ -243,6 +269,56 @@ class Renderer:
                 wx += 140
             d.rectangle([cam.p(tf, bot - 30), cam.p(x_end, bot - 18)], fill=(60, 62, 70))
 
+    def big_vehicle(self, img, d, cam, x, yb, dirn, kind):
+        s = 0.8
+        L = 300 if kind == "truck" else 420
+        f = 1 if dirn == "right" else -1
+        if kind == "bus":
+            box = [cam.p(x - L * s, yb - 210 * s), cam.p(x + L * s, yb - 20 * s)]
+            d.rounded_rectangle([box[0], box[1]], radius=int(cam.l(18)), fill=(40, 36, 24))
+            for k in range(7):
+                wx = x - L * s + 40 * s + k * 110 * s
+                d.rectangle([cam.p(wx, yb - 185 * s), cam.p(wx + 80 * s, yb - 120 * s)], fill=(120, 104, 70))
+        else:  # pickup truck
+            cab = [
+                (x + f * 40 * s, yb - 20 * s),
+                (x + f * 40 * s, yb - 150 * s),
+                (x + f * 150 * s, yb - 150 * s),
+                (x + f * 220 * s, yb - 90 * s),
+                (x + f * L * s, yb - 80 * s),
+                (x + f * L * s, yb - 20 * s),
+            ]
+            d.polygon([cam.p(*q) for q in cab], fill=(34, 40, 58))
+            d.rectangle(
+                [cam.p(min(x - L * s, x + f * 40 * s), yb - 90 * s), cam.p(max(x - L * s, x + f * 40 * s), yb - 20 * s)],
+                fill=(30, 36, 52),
+            )
+        for wx in (-L * 0.62, L * 0.62):
+            c = cam.p(x + wx * s, yb - 20 * s)
+            rr = cam.l(30 * s)
+            d.ellipse((c[0] - rr, c[1] - rr, c[0] + rr, c[1] + rr), fill=(14, 14, 16))
+        hx = x + f * L * s
+        hl = Image.new("L", img.size, 0)
+        ImageDraw.Draw(hl).polygon([cam.p(hx, yb - 70 * s), cam.p(hx + f * 600, yb - 130), cam.p(hx + f * 600, yb + 40)], fill=80)
+        img.paste((255, 236, 200), (0, 0), hl.filter(ImageFilter.GaussianBlur(cam.l(18))))
+
+    def label(self, img, cam, a, pts, op):
+        """Name tag over a personified concept (EGO, HABIT...), in its glow colour."""
+        hx, hy = cam.p(*pts["head"])
+        size = max(12, int(self.px(0.042)))
+        f = font("en", "title", size)
+        col = tuple(a.get("glow_color") or (255, 255, 255))
+        y = hy - cam.l(rig.HEAD_R * a["scale"]) - size * 1.9
+        draw.draw_text_center(img, a["label"], f, hx, y, fill=col, stroke=max(2, size // 10), stroke_fill=(6, 6, 8), opacity=op)
+
+    def ui_cards(self, img, rt, sc, cam, t):
+        for t0, t1, card in sc.get("cards") or []:
+            if not (t0 <= t <= t1):
+                continue
+            op = min(clamp((t - t0) / 0.3), clamp((t1 - t) / 0.3))
+            pop = 0.9 + 0.1 * ease_io(clamp((t - t0) / 0.3))
+            cards.draw_card(self, img, rt, sc, cam, t, t0, t1, card, op, pop)
+
     def objects(self, img, rt, sc, cam, t):
         for _oid, o in sc["objects"].items():
             vis, x, y, lit, shake = rt.object_state(o, t)
@@ -265,14 +341,20 @@ class Renderer:
             pts, fs, surf = rt.actor_pts(aid, t)
             geo.append((aid, a, op, pts, fs, surf))
         g = rt.glow(t)
+        pal = sc.get("palette")
         for _aid, a, op, pts, fs, surf in geo:
+            br = 1 + 0.06 * math.sin(2 * math.pi * t / 3.6 + a["phase"])
             if a["protagonist"]:
-                br = 1 + 0.06 * math.sin(2 * math.pi * t / 3.6 + a["phase"])
-                draw.glow(img, pts, cam, a["scale"], rt.markers(a, t), fs, surf, self.ink, g * br, op)
+                ink = tuple(pal["glow"]) if pal else self.ink
+                draw.glow(img, pts, cam, a["scale"], rt.markers(a, t), fs, surf, ink, g * br, op)
+            elif a.get("glow_color"):
+                draw.glow(img, pts, cam, a["scale"], rt.markers(a, t), fs, surf, tuple(a["glow_color"]), 0.85 * br, op)
         ss = 3 if cam.s < 0.8 else 2
         for aid, a, op, pts, fs, surf in geo:
             m, x0, y0 = draw.actor_mask(pts, cam, a["scale"], rt.markers(a, t), fs, surf, ss=ss)
             draw.paste_color(img, m, x0, y0, (255, 255, 255), op)
+            if a.get("label"):
+                self.label(img, cam, a, pts, op)
             item = rt.holding(a, t)
             if item and not any(tr[0] <= t <= tr[1] and tr[3] == aid for tr in sc["transfers"]):
                 hx, hy = pts["haF"]
@@ -349,15 +431,39 @@ class Renderer:
                 )
         elif typ == "question":
             self.question(img, seg, t, op)
+        elif typ == "word":
+            col = tuple(seg.get("color") or self.color)
+            f = font(self.lang, "title", self.px(0.16 if not self.vertical else 0.11))
+            k = 1.0 + 0.06 * (1 - ease_io(clamp(u0 / 0.35)))
+            lines = draw.wrap(seg["text"].upper(), f, W * 0.86, 2)
+            for li, ln in enumerate(lines):
+                draw.draw_text_center(
+                    img,
+                    ln,
+                    f,
+                    W / 2,
+                    cy - self.px(0.09) * len(lines) + li * self.px(0.17) * k,
+                    fill=col,
+                    opacity=min(1.0, op * 1.4),
+                )
         elif typ == "end":
             f1 = font("en", "bold", self.px(0.046))
             f2 = font("en", "caption", self.px(0.036))
             y = cy - self.px(0.08)
-            for ln in draw.wrap("Created by KHANOO \u2014 AI Video Creation Tutorials.", f1, W * 0.88, 3):
-                draw.draw_text_center(img, ln, f1, W / 2, y, opacity=op)
+            main = self.plan.get("end_text") or "Created by KHANOO \u2014 AI Video Creation Tutorials."
+            sub = self.plan.get("end_sub")
+            if sub is None:
+                sub = "" if self.plan.get("end_text") else "Subscribe for the next story."
+            if self.plan.get("end_text"):
+                f1 = font("en", "title", self.px(0.07))
+            for ln in draw.wrap(main, f1, W * 0.88, 3):
+                draw.draw_text_center(
+                    img, ln, f1, W / 2, y, fill=self.color if self.plan.get("end_text") else (255, 255, 255), opacity=op
+                )
                 y += f1.size * 1.25
             y += self.px(0.02)
-            draw.draw_text_center(img, "Subscribe for the next story.", f2, W / 2, y, fill=(200, 200, 200), opacity=op)
+            if sub:
+                draw.draw_text_center(img, sub, f2, W / 2, y, fill=(200, 200, 200), opacity=op)
             if self.plan.get("safety_card"):
                 f3 = font("en", "caption", self.px(0.024))
                 y += self.px(0.08)
@@ -433,9 +539,24 @@ class Renderer:
             size = int(size * maxw / widest)
             f = font(self.lang, "caption", size)
         lh = size * 1.22
-        base = self.H * (0.935 if not self.vertical else 0.84)
-        y = base - lh * len(c["lines"])
+        if self.cap_style.get("position") == "top":
+            y = self.H * (0.1 if self.vertical else 0.07)
+        else:
+            base = self.H * (0.935 if not self.vertical else 0.80)  # vertical: keep the bottom 18 % free for platform UI
+            y = base - lh * len(c["lines"])
+        accent = [a.lower() for a in c.get("accent") or []]
+        seg = self.seg_at(t)[1]
+        pal = seg.get("scene", {}).get("palette") if seg["kind"] == "scene" else None
+        acol = (
+            tuple(pal["glow"])
+            if pal and tuple(pal["glow"]) != (255, 255, 255)
+            else (self.color if not isinstance(self.color[0], tuple) else self.color[0])
+        )
         for li, ln in enumerate(c["lines"]):
+            if accent and any(a in ln.lower() for a in accent):
+                parts = _accent_parts(ln, accent, acol)
+                draw.draw_rich_line(img, parts, f, self.W / 2, y + li * lh, opacity=op, stroke=max(2, size // 13))
+                continue
             draw.draw_text_center(
                 img,
                 ln,
@@ -448,9 +569,139 @@ class Renderer:
                 opacity=op,
             )
 
+    def watermark(self, img):
+        ch = self.plan.get("channel")
+        if not ch:
+            return
+        f = font("en", "bold", max(10, self.px(0.022)))
+        draw.draw_text_center(
+            img, ch, f, self.W - f.getlength(ch) / 2 - self.W * 0.03, self.H * 0.03, fill=(220, 220, 220), opacity=0.45
+        )
+
+
+def _accent_parts(line, accents, col):
+    """Split a caption line into (text, colour) runs, accent phrases in colour."""
+    low = line.lower()
+    marks = []
+    for a in accents:
+        i = low.find(a)
+        while i >= 0:
+            marks.append((i, i + len(a)))
+            i = low.find(a, i + len(a))
+    marks.sort()
+    parts, pos = [], 0
+    for a, b in marks:
+        if a < pos:
+            continue
+        if a > pos:
+            parts.append((line[pos:a], (255, 255, 255)))
+        parts.append((line[a:b], col))
+        pos = b
+    if pos < len(line):
+        parts.append((line[pos:], (255, 255, 255)))
+    return parts
+
 
 # ---------------------------------------------------------------- encoding
+RENDER_VERSION = "2"  # bump when frame drawing changes, so cached chunks are not reused
 _R = None
+_ENCODER = None
+
+
+def x264_args(crf=20, preset="veryfast"):
+    return ["-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-profile:v", "high", "-pix_fmt", "yuv420p", "-threads", "2"]
+
+
+GPU_ENCODERS = {
+    "h264_nvenc": [
+        "-c:v",
+        "h264_nvenc",
+        "-preset",
+        "p5",
+        "-rc",
+        "vbr",
+        "-cq",
+        "21",
+        "-b:v",
+        "0",
+        "-profile:v",
+        "high",
+        "-pix_fmt",
+        "yuv420p",
+    ],
+    "h264_qsv": ["-c:v", "h264_qsv", "-global_quality", "22", "-profile:v", "high", "-pix_fmt", "nv12"],
+    "h264_amf": [
+        "-c:v",
+        "h264_amf",
+        "-quality",
+        "quality",
+        "-rc",
+        "cqp",
+        "-qp_i",
+        "20",
+        "-qp_p",
+        "22",
+        "-profile:v",
+        "high",
+        "-pix_fmt",
+        "nv12",
+    ],
+}
+
+
+def pick_encoder(log=None) -> tuple[str, list]:
+    """First hardware H.264 encoder that really works here (1-frame test), else x264.
+    STORY_FILM_ENCODER=x264 forces software."""
+    global _ENCODER
+    if _ENCODER is not None:
+        return _ENCODER
+    forced = os.environ.get("STORY_FILM_ENCODER", "").strip()
+    _ENCODER = ("libx264", None)
+    if forced in ("x264", "libx264", "cpu"):
+        return _ENCODER
+    try:
+        r = subprocess.run(
+            [ffmpeg_bin(), "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=20, **proc_kwargs()
+        )
+        listed = r.stdout
+    except Exception:
+        return _ENCODER
+    for name, args in GPU_ENCODERS.items():
+        if forced and forced != name:
+            continue
+        if name not in listed:
+            continue
+        try:
+            t = subprocess.run(
+                [
+                    ffmpeg_bin(),
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "color=c=black:s=256x256:d=0.1",
+                    "-frames:v",
+                    "1",
+                    *args,
+                    "-f",
+                    "null",
+                    "-",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                **proc_kwargs(),
+            )
+        except Exception:
+            continue
+        if t.returncode == 0:
+            _ENCODER = (name, args)
+            if log:
+                log(f"  using the {name} hardware video encoder")
+            return _ENCODER
+    return _ENCODER
 
 
 def _init_worker(plan_path, W, H, vertical):
@@ -461,8 +712,9 @@ def _init_worker(plan_path, W, H, vertical):
 
 
 def _render_chunk(args):
-    f0, f1, out_path, crf, preset = args
+    f0, f1, out_path, enc = args
     W, H = _R.W, _R.H
+    tmp = Path(str(out_path) + ".part.mp4")
     cmd = [
         ffmpeg_bin(),
         "-y",
@@ -478,27 +730,69 @@ def _render_chunk(args):
         str(FPS),
         "-i",
         "-",
-        "-c:v",
-        "libx264",
-        "-preset",
-        preset,
-        "-crf",
-        str(crf),
-        "-pix_fmt",
-        "yuv420p",
-        "-threads",
-        "2",
+        *enc,
         "-g",
         str(FPS * 2),
-        str(out_path),
+        "-r",
+        str(FPS),
+        str(tmp),
     ]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE, **proc_kwargs())
-    for fi in range(f0, f1):
-        p.stdin.write(_R.frame(fi / FPS).tobytes())
-    p.stdin.close()
+    try:
+        for fi in range(f0, f1):
+            p.stdin.write(_R.frame(fi / FPS).tobytes())
+        p.stdin.close()
+    except BrokenPipeError:
+        pass
     if p.wait() != 0:
+        tmp.unlink(missing_ok=True)
         raise RuntimeError(f"ffmpeg failed on chunk {out_path}")
+    os.replace(tmp, out_path)  # a chunk only exists once it is complete (safe to resume after a crash)
     return f1 - f0
+
+
+def _chunk_plan(plan, f0, f1, min_s=6.0, max_s=16.0):
+    """Frame ranges aligned to scene/card boundaries, so an edit touches as few chunks as possible."""
+    cuts = sorted({int(round(s["t0"] * FPS)) for s in plan["segments"]} | {f0, f1})
+    cuts = [c for c in cuts if f0 <= c <= f1]
+    out, start = [], cuts[0]
+    for c in cuts[1:]:
+        if (c - start) >= min_s * FPS or c == f1:
+            n = max(1, math.ceil((c - start) / (max_s * FPS)))
+            edges = np.linspace(start, c, n + 1).astype(int)
+            out.extend((int(edges[i]), int(edges[i + 1])) for i in range(n) if edges[i + 1] > edges[i])
+            start = c
+    return out
+
+
+def _chunk_key(plan, a, b, W, H, vertical, enc):
+    """Hash of everything drawn in frames [a, b) (frames are a pure function of plan and t): the segments and
+    captions that touch the chunk, the plan-level look, size and encoder. Unchanged content -> same file name."""
+    import hashlib
+
+    t0, t1 = a / FPS, b / FPS
+    pad = 1.0
+    segs = [s for s in plan["segments"] if s["t1"] >= t0 - pad and s["t0"] <= t1 + pad]
+    caps = [c for c in plan["captions"] if c["t1"] >= t0 - pad and c["t0"] <= t1 + pad]
+    head = {
+        k: plan.get(k)
+        for k in (
+            "color",
+            "color2",
+            "language",
+            "question",
+            "end_text",
+            "end_sub",
+            "channel",
+            "xfade",
+            "captions_style",
+            "grade",
+            "labels",
+            "safety_card",
+        )
+    }
+    blob = json.dumps([RENDER_VERSION, W, H, vertical, enc, a, b, head, segs, caps], sort_keys=True, default=str)
+    return hashlib.sha1(blob.encode()).hexdigest()[:20]
 
 
 def render_video(
@@ -515,44 +809,66 @@ def render_video(
     log=print,
     progress=None,
     cancel=None,
+    cache_dir=None,
+    hw=False,
 ):
-    """Render [t0, t1] of the plan to out_path. progress(done, total); cancel = threading.Event-like."""
+    """Render [t0, t1] of the plan to out_path. progress(done, total); cancel = threading.Event-like.
+
+    cache_dir: keep finished chunks there, named by content hash. A restarted or re-edited render reuses every chunk
+    whose content did not change. hw=True uses a working hardware H.264 encoder when there is one.
+    """
     plan = json.loads(Path(plan_path).read_text())
     t1 = plan["duration"] if t1 is None else t1
     f0, f1 = int(round(t0 * FPS)), int(round(t1 * FPS))
     total = f1 - f0
     workers = workers or default_workers()
-    parts_dir = out_path.parent / (out_path.stem + "_parts")
-    parts_dir.mkdir(parents=True, exist_ok=True)
-    for old in parts_dir.glob("*.mp4"):
-        old.unlink()
-    n_chunks = max(1, min(workers * 3, total // (FPS * 4) or 1))
-    bounds = np.linspace(f0, f1, n_chunks + 1).astype(int)
-    jobs = [
-        (int(bounds[i]), int(bounds[i + 1]), parts_dir / f"part_{i:04d}.mp4", crf, preset)
-        for i in range(n_chunks)
-        if bounds[i + 1] > bounds[i]
-    ]
+    enc_name, enc_args = pick_encoder(log) if hw else ("libx264", None)
+    enc = enc_args or x264_args(crf, preset)
+    if cache_dir is not None:
+        parts_dir = Path(cache_dir)
+        parts_dir.mkdir(parents=True, exist_ok=True)
+        ranges = _chunk_plan(plan, f0, f1)
+        jobs = [(a, b, parts_dir / f"{_chunk_key(plan, a, b, W, H, vertical, enc)}.mp4", enc) for a, b in ranges]
+    else:
+        parts_dir = out_path.parent / (out_path.stem + "_parts")
+        parts_dir.mkdir(parents=True, exist_ok=True)
+        for old in parts_dir.glob("*.mp4"):
+            old.unlink()
+        n_chunks = max(1, min(workers * 3, total // (FPS * 4) or 1))
+        bounds = np.linspace(f0, f1, n_chunks + 1).astype(int)
+        jobs = [
+            (int(bounds[i]), int(bounds[i + 1]), parts_dir / f"part_{i:04d}.mp4", enc)
+            for i in range(n_chunks)
+            if bounds[i + 1] > bounds[i]
+        ]
+    todo = [j for j in jobs if not (cache_dir is not None and j[2].exists() and j[2].stat().st_size > 0)]
+    done = sum(j[1] - j[0] for j in jobs if j not in todo)
+    if cache_dir is not None and done:
+        log(f"  reusing {len(jobs) - len(todo)} of {len(jobs)} finished video chunks")
+    if progress and done:
+        progress(done, total)
     start = time.time()
-    done = 0
-    ctx = get_context(os.environ.get("STORY_FILM_MP") or ("spawn" if os.name == "nt" else "fork"))
-    pool = ctx.Pool(workers, initializer=_init_worker, initargs=(str(plan_path), W, H, vertical))
-    try:
-        for n in pool.imap_unordered(_render_chunk, jobs):
-            done += n
-            el = time.time() - start
-            if progress:
-                progress(done, total)
-            log(f"  video {done}/{total} frames  ({el:.0f}s elapsed, ~{el / done * (total - done):.0f}s left)")
-            if cancel is not None and cancel.is_set():
-                pool.terminate()
-                raise FilmError("cancelled")
-        pool.close()
-    except BaseException:
-        pool.terminate()
-        raise
-    finally:
-        pool.join()
+    if todo:
+        ctx = get_context(os.environ.get("STORY_FILM_MP") or ("spawn" if os.name == "nt" else "fork"))
+        pool = ctx.Pool(min(workers, len(todo)), initializer=_init_worker, initargs=(str(plan_path), W, H, vertical))
+        try:
+            fresh = 0
+            for n in pool.imap_unordered(_render_chunk, todo):
+                done += n
+                fresh += n
+                el = time.time() - start
+                if progress:
+                    progress(done, total)
+                log(f"  video {done}/{total} frames  ({el:.0f}s elapsed, ~{el / max(1, fresh) * (total - done):.0f}s left)")
+                if cancel is not None and cancel.is_set():
+                    pool.terminate()
+                    raise FilmError("cancelled")
+            pool.close()
+        except BaseException:
+            pool.terminate()
+            raise
+        finally:
+            pool.join()
     lst = parts_dir / "list.txt"
     lst.write_text("".join(f"file '{j[2].resolve().as_posix()}'\n" for j in jobs))
     r = subprocess.run(
@@ -563,10 +879,16 @@ def render_video(
     )
     if r.returncode != 0:
         raise FilmError("ffmpeg concat failed: " + r.stderr[-800:])
-    for j in jobs:
-        j[2].unlink(missing_ok=True)
     lst.unlink(missing_ok=True)
-    parts_dir.rmdir()
+    if cache_dir is None:
+        for j in jobs:
+            j[2].unlink(missing_ok=True)
+        parts_dir.rmdir()
+    else:  # keep only the chunks of this render
+        keep = {j[2].name for j in jobs}
+        for old in parts_dir.glob("*.mp4"):
+            if old.name not in keep:
+                old.unlink(missing_ok=True)
     return out_path
 
 

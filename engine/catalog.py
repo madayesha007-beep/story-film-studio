@@ -39,6 +39,8 @@ SFX = {
     "monitor_beep": "single monitor beep",
     "flatline": "monitor flatline tone",
     "siren": "distant siren",
+    "tire_screech": "tyres skidding",
+    "crowd": "crowd murmur swelling to a cheer",
     # cinematic
     "whoosh": "transition whoosh",
     "boom": "deep cinematic boom",
@@ -60,7 +62,7 @@ MOODS = {
     "silence": "no music (ambience and SFX only)",
 }
 
-WEATHERS = ["none", "rain", "heavy_rain", "snow", "leaves", "specks", "fog", "sunrise"]
+WEATHERS = ["none", "rain", "heavy_rain", "snow", "leaves", "specks", "fog", "sunrise", "fireflies", "rays", "dust"]
 
 CAMERAS = {
     "wide": "static full stage",
@@ -71,6 +73,9 @@ CAMERAS = {
     "pan_left": "slow pan right-to-left",
     "pan_right": "slow pan left-to-right",
     "drift": "gentle sideways drift",
+    "drift_right": "gentle sideways drift the other way",
+    "hold": "static framing, slightly closer than wide",
+    "rack_focus": "starts blurred, pulls into focus",
 }
 
 AGES = ["child", "adult", "old"]
@@ -85,5 +90,5 @@ SET_ACTIONS = {
     "car": ["pass"],
     "train": ["arrive", "depart", "pass"],
 }
-FX_ACTIONS = ["lightning", "shake", "flash"]
-SET_FEATURE_OF = {"door": ["house"], "monitor": ["hospital"], "car": ["street"], "train": ["station"]}
+FX_ACTIONS = ["lightning", "shake", "flash"]  # flash takes an optional "color"
+SET_FEATURE_OF = {"door": ["house"], "monitor": ["hospital"], "car": ["street", "road", "bridge"], "train": ["station"]}

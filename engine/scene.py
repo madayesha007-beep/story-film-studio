@@ -242,10 +242,10 @@ class SceneRT:
         return out
 
     def car_x(self, t):
-        for t0, d in self.sc["cars"]:
+        for t0, d, *k in self.sc["cars"]:
             if t0 <= t <= t0 + CAR_DUR:
                 u = (t - t0) / CAR_DUR
-                return (lerp(-500, 2400, u) if d == "right" else lerp(2400, -500, u)), d
+                return (lerp(-500, 2400, u) if d == "right" else lerp(2400, -500, u)), d, (k[0] if k else "car")
         return None
 
     def train_front(self, t):
@@ -309,12 +309,24 @@ class SceneRT:
         return ox, oy
 
     def flash(self, t):
-        v = 0.0
-        for (t0,) in self.sc["flashes"]:
+        """(strength 0..1, colour or None). Lightning double-flickers; a colour flash is one soft burst."""
+        v, col = 0.0, None
+        for t0, c, kind in self.sc["flashes"]:
             u = t - t0
-            if 0 <= u < 0.5:
+            if kind == "lightning" and 0 <= u < 0.5:
                 v = max(v, math.exp(-u * 18) + 0.6 * math.exp(-max(0, u - 0.16) * 14) * (u > 0.16))
-        return clamp(v)
+            elif kind != "lightning" and 0 <= u < 0.9:
+                k = math.exp(-u * 5.5)
+                if k > v:
+                    v, col = k, c
+        return clamp(v), col
+
+    def rack_blur(self, t):
+        r = self.sc.get("rack")
+        if not r:
+            return 0.0
+        u = (t - r[0]) / r[1]
+        return 0.0 if u >= 1 or u < 0 else (1 - u) ** 2
 
     def glow(self, t):
         kf = self.sc["glow_kf"]

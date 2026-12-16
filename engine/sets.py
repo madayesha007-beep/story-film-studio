@@ -394,6 +394,144 @@ def _station(p, light):
     bench(p, 500, 760, a=56)
 
 
+# ------------------------------------------------------------------ v1.2 sets (motivational stories)
+def _track(p, light):
+    stars(p, 61, 30, 200)
+    # stands: three dark tiers with a crowd texture
+    rng = np.random.default_rng(12)
+    for i, (y0, y1) in enumerate(((430, 520), (520, 610), (610, 700))):
+        p.rect(-400, y0, 2400, y1, 26 + 4 * i)
+        for _ in range(70):
+            hx = rng.uniform(-300, 2300)
+            p.ellipse(hx, y0 + 26, 13, 15, 34 + 4 * i)
+    p.rect(-400, 700, 2400, 760, 30)
+    p.rect(-400, 760, 2400, 772, 52)  # rail
+    for px_ in range(-300, 2400, 160):
+        p.line([(px_, 772), (px_, GROUND - 40)], 5, 44)
+    # floodlights
+    for fx in (160, 1760):
+        p.line([(fx, 700), (fx, 120)], 16, 40)
+        p.rect(fx - 90, 80, fx + 90, 130, 46, r=6)
+        for k in range(4):
+            p.glow_disc(fx - 66 + 44 * k, 104, 13, (255, 246, 220), halo=0.45)
+    # running track: lane lines on the floor
+    p.rect(-400, GROUND - 6, 2400, GROUND + 60, 34)
+    for ly in (GROUND - 2, GROUND + 18, GROUND + 38):
+        p.rect(-400, ly, 2400, ly + 3, 70)
+    p.rect(1496, GROUND - 6, 1504, GROUND + 60, 90)  # finish line
+    bench(p, 180, 440, back=True, a=72)
+
+
+def _road(p, light):
+    if light in ("cold", "night"):
+        moon(p, 1560, 150)
+        stars(p, 71, 50, 380)
+    # far hills and a distant town
+    p.poly([(-400, 640), (200, 560), (700, 610), (1200, 540), (1800, 600), (2400, 560), (2400, 760), (-400, 760)], 22)
+    rng = np.random.default_rng(5)
+    for _ in range(26):
+        p.glow_disc(rng.uniform(-200, 2200), rng.uniform(610, 700), rng.uniform(1.5, 3.2), (150, 120, 80))
+    p.rect(-400, 760, 2400, GROUND - 74, 18)
+    # guard rail
+    p.rect(-400, GROUND - 150, 2400, GROUND - 138, 48)
+    for px_ in range(-300, 2400, 220):
+        p.rect(px_, GROUND - 150, px_ + 12, GROUND - 74, 44)
+    # road with dashed centre line
+    p.rect(-400, GROUND - 74, 2400, GROUND + 8, 30)
+    for dx in range(-380, 2400, 200):
+        p.rect(dx, GROUND - 38, dx + 110, GROUND - 32, 74)
+    lamp_post(p, 360, top=380)
+    lamp_post(p, 1520, top=380)
+
+
+def _classroom(p, light):
+    p.rect(-400, GROUND - 6, 2400, GROUND + 6, 42)
+    p.rect(620, 260, 1300, 560, 34, r=4)  # board
+    p.rect(632, 272, 1288, 548, 20, r=2)
+    p.line([(700, 330), (860, 330)], 4, 60)
+    p.line([(700, 380), (980, 380)], 4, 56)
+    p.rect(640, 560, 1280, 572, 50)
+    window(p, 120, 280, 420, 600)
+    p.glow_rect(130, 290, 410, 590, (30, 28, 22) if light in ("warm", "neutral") else (16, 20, 34))
+    for dx in (700, 1220):  # student desks with chairs
+        table(p, dx + 40, dx + 210, GROUND - 120, a=54)
+        chair(p, dx, face=1)
+    p.rect(1560, GROUND - 150, 1820, GROUND - 136, 56, r=3)  # teacher desk
+    p.rect(1570, GROUND - 136, 1810, GROUND, 44)
+    p.arc_ring(1500, 240, 38, 7, 60)
+
+
+def _mountain(p, light):
+    stars(p, 81, 70, 300)
+    p.poly(
+        [
+            (-400, 700),
+            (100, 380),
+            (420, 560),
+            (760, 300),
+            (1100, 520),
+            (1500, 260),
+            (1900, 520),
+            (2400, 420),
+            (2400, 900),
+            (-400, 900),
+        ],
+        16,
+    )
+    p.poly([(-400, 820), (300, 640), (700, 760), (1250, 620), (1800, 760), (2400, 660), (2400, 900), (-400, 900)], 24)
+    # summit rock the actors stand on
+    p.poly([(380, GROUND + 60), (560, GROUND - 4), (1360, GROUND - 6), (1540, GROUND + 60)], 40)
+    p.line([(1300, GROUND - 6), (1300, GROUND - 200)], 6, 60)  # flag pole
+    p.poly([(1300, GROUND - 200), (1380, GROUND - 180), (1300, GROUND - 160)], 70)
+
+
+def _kitchen(p, light):
+    p.rect(-400, GROUND - 6, 2400, GROUND + 6, 44)
+    # counter and cabinets on the left
+    p.rect(-200, GROUND - 170, 600, GROUND, 40)
+    p.rect(-220, GROUND - 182, 620, GROUND - 166, 54)
+    for cx in (-120, 120, 360):
+        p.rect(cx, 240, cx + 200, 420, 40, r=4)
+        p.ellipse(cx + 180, 330, 5, 5, 62)
+    window(p, 160, 470, 420, 640, a=48)
+    p.glow_rect(170, 480, 410, 630, (36, 28, 18) if light == "warm" else (16, 20, 32))
+    # fridge on the right with notes stuck on the door
+    p.rect(1540, 360, 1760, GROUND, 52, r=10)
+    p.line([(1544, 560), (1756, 560)], 4, 40)
+    rng = np.random.default_rng(3)
+    for _ in range(9):
+        nx, ny = rng.uniform(1560, 1720), rng.uniform(380, 540)
+        p.rect(nx, ny, nx + 26, ny + 30, 74, r=1)
+    # table, two chairs, hanging lamp
+    table(p, 880, 1040, GROUND - 120, round_=True)
+    chair(p, 820, face=1)
+    chair(p, 1100, face=-1)
+    p.line([(960, -200), (960, 430)], 3, 44)
+    p.poly([(910, 470), (1010, 470), (985, 430), (935, 430)], 60)
+    p.glow_poly([(916, 468), (1004, 468), (998, 476), (922, 476)], (255, 196, 120), halo=0.5)
+    p.arc_ring(1300, 330, 40, 7, 60)
+
+
+def _bridge(p, light):
+    moon(p, 300, 160)
+    stars(p, 91, 50, 320)
+    skyline(p, -300, 2300, 600, 13, a=22)
+    # river with light reflections
+    p.rect(-400, 600, 2400, GROUND - 150, 12)
+    rng = np.random.default_rng(9)
+    for _ in range(40):
+        rx, ry = rng.uniform(-300, 2300), rng.uniform(620, GROUND - 170)
+        p.glow_rect(rx, ry, rx + rng.uniform(20, 70), ry + 3, (60, 52, 36))
+    # railing and deck
+    p.rect(-400, GROUND - 150, 2400, GROUND - 138, 56)
+    p.rect(-400, GROUND - 96, 2400, GROUND - 88, 50)
+    for px_ in range(-380, 2400, 60):
+        p.line([(px_, GROUND - 140), (px_, GROUND - 6)], 5, 46)
+    p.rect(-400, GROUND - 6, 2400, GROUND + 8, 42)
+    lamp_post(p, 420, top=360, col=(255, 210, 150))
+    lamp_post(p, 1500, top=360, col=(255, 210, 150))
+
+
 def _void(p, light):
     pass
 
@@ -565,6 +703,85 @@ SETS: dict[str, SetDef] = {
         surfaces={"bench": SEAT_Y, "ground": GROUND},
         features={"track": (GROUND - 318, GROUND - 40)},
         draw=_station,
+    ),
+    "track": SetDef(
+        "track",
+        _A(**_EDGE, start=520, finish=1500, rail=960, bench={"x": 310, "seat": True}),
+        [(160, 140, 900, 0.9), (1760, 140, 900, 0.9), (960, 910, 520, 0.6)],
+        True,
+        "concrete",
+        "track",
+        surfaces={"bench": SEAT_Y, "ground": GROUND},
+        draw=_track,
+    ),
+    "road": SetDef(
+        "road",
+        _A(**_EDGE, roadside_left=520, roadside_right=1420, rail=960),
+        [(400, 400, 560, 0.95), (1560, 400, 560, 0.95), (960, 910, 420, 0.4)],
+        True,
+        "concrete",
+        "road",
+        surfaces={"ground": GROUND},
+        features={"road": GROUND - 30},
+        draw=_road,
+    ),
+    "classroom": SetDef(
+        "classroom",
+        _A(
+            **_EDGE,
+            desk_left={"x": 700, "seat": True, "face": 1},
+            desk_right={"x": 1220, "seat": True, "face": 1},
+            teacher_desk=1690,
+            board=960,
+            window=270,
+        ),
+        [(960, 420, 620, 0.9), (270, 900, 460, 0.6), (1690, 900, 420, 0.6)],
+        False,
+        "tile",
+        "classroom",
+        surfaces={"desk": GROUND - 120, "ground": GROUND},
+        windows=[(130, 290, 410, 590)],
+        draw=_classroom,
+    ),
+    "mountain": SetDef(
+        "mountain",
+        _A(**_EDGE, summit=960, edge_left=640, edge_right=1260),
+        [(960, 300, 900, 0.7), (960, 910, 520, 0.7)],
+        True,
+        "gravel",
+        "mountain",
+        surfaces={"ground": GROUND},
+        draw=_mountain,
+    ),
+    "kitchen": SetDef(
+        "kitchen",
+        _A(
+            **_EDGE,
+            chair_left={"x": 820, "seat": True, "face": 1},
+            chair_right={"x": 1100, "seat": True, "face": -1},
+            table=960,
+            fridge=1650,
+            counter=300,
+            window=290,
+        ),
+        [(960, 520, 560, 1.0), (300, 900, 440, 0.55), (1650, 900, 420, 0.5)],
+        False,
+        "tile",
+        "kitchen",
+        surfaces={"table": GROUND - 120, "counter": GROUND - 170, "ground": GROUND},
+        windows=[(170, 480, 410, 630)],
+        features={"clock": (1300, 330, 40)},
+        draw=_kitchen,
+    ),
+    "bridge": SetDef(
+        "bridge",
+        _A(**_EDGE, rail_left=640, rail_center=960, rail_right=1280),
+        [(450, 380, 560, 0.9), (1530, 380, 560, 0.9), (960, 910, 420, 0.4)],
+        True,
+        "concrete",
+        "bridge",
+        surfaces={"ground": GROUND},
+        draw=_bridge,
     ),
     "void": SetDef(
         "void", _A(**_EDGE), [(960, 910, 560, 1.0)], False, "concrete", "void", surfaces={"ground": GROUND}, draw=_void

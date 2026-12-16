@@ -9,3 +9,6 @@ psutil>=5.9
 python-docx>=1.1
 truststore>=0.10
 certifi>=2024.2
+edge-tts>=7.0  # optional online voice fallback (off by default)
+arabic-reshaper>=3.0  # Urdu captions when Pillow has no libraqm
+python-bidi>=0.4

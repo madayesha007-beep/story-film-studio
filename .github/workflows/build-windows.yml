@@ -63,7 +63,7 @@ jobs:
     needs: version
     if: needs.version.outputs.build == 'true'
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -107,6 +107,20 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           & $iscc "/DMyAppVersion=$env:APP_VERSION" packaging\installer.iss
+
+      - name: Fresh install from the installer, then a full 3-minute one-click project (no manual steps)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem packaging\Output\*.exe | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP "Story Film Studio ü"
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Write-Error "Installer failed: $($p.ExitCode)"; exit 1 }
+          $exe = Join-Path $dir "StoryFilmStudio.exe"
+          if (-not (Test-Path $exe)) { Write-Error "Installed app not found at $exe"; exit 1 }
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest-auto","3" -Wait -PassThru
+          $log = Join-Path $env:LOCALAPPDATA "StoryFilmStudio\logs\selftest_auto.log"
+          if (Test-Path $log) { Get-Content $log -Tail 120 }
+          if ($p.ExitCode -ne 0) { Write-Error "One-click self-test failed with exit code $($p.ExitCode)"; exit 1 }
 
       - name: Publish release
         uses: softprops/action-gh-release@v2

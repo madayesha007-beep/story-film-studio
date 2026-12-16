@@ -765,6 +765,26 @@ def shimmer(rng, **_):
     return _norm(_mix(*parts), 0.3)
 
 
+@sound("tire_screech", -8)
+def tire_screech(rng, **_):
+    d = 1.4
+    t = t_axis(d)
+    f = 1700 + 500 * np.sin(2 * np.pi * 3.1 * t) * np.exp(-t) + rng.uniform(-80, 80)
+    tone = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.35 * np.sin(2 * np.pi * np.cumsum(f * 2.02) / SR)
+    rub = bp(white(len(t), rng), 900, 4200) * 0.8
+    env = adsr(len(t), 0.03, 0.2, 0.75, 0.5)
+    return _norm(((tone * 0.6 + rub) * env).astype(np.float32), 0.6)
+
+
+@sound("crowd", -10)
+def crowd(rng, **_):
+    d = 3.0
+    n = _n(d)
+    voices = sum(bp(pink(n, rng), lo, lo * 2.2) * smooth_rand(n, rng.uniform(2, 5), rng) for lo in (300, 520, 900))
+    swell = np.sin(np.pi * np.linspace(0, 1, n)) ** 0.7
+    return _norm((voices * swell).astype(np.float32), 0.45)
+
+
 NAMES = sorted(REG)
 
 

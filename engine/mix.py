@@ -68,11 +68,19 @@ def _envelope(x, attack=0.03, release=0.45):
     return np.interp(np.arange(len(a)), np.arange(len(out)) * hop, out).astype(np.float32)
 
 
-def mixdown(stems):
-    venv = _envelope(stems["voice"])
+def mixdown(stems, opts=None):
+    """Voice + SFX + ambience + music. opts (plan["mix"]): music_duck_db (default -8), attack, release (s),
+    music_db (base level), lifts: [[t0, t1, db], ...] to raise the music (silences, turning point)."""
+    o = opts or {}
+    venv = _envelope(stems["voice"], attack=float(o.get("attack", 0.03)), release=float(o.get("release", 0.45)))
     active = np.clip(venv / 0.04, 0, 1)
-    duck_m = (db(-8.0 * active) * db(-3.0)).astype(np.float32)
+    duck_m = (db(float(o.get("music_duck_db", -8.0)) * active) * db(float(o.get("music_db", -3.0)))).astype(np.float32)
     duck_a = (db(-4.0 * active) * db(-2.0)).astype(np.float32)
+    for t0, t1, gain in o.get("lifts", []):
+        a, b = int(t0 * SR), min(len(duck_m), int(t1 * SR))
+        if b > a:
+            ramp = np.minimum(1.0, np.minimum(np.arange(b - a), np.arange(b - a)[::-1]) / (0.5 * SR)).astype(np.float32)
+            duck_m[a:b] *= db(gain * ramp).astype(np.float32)
     mix = stems["voice"].copy()
     mix += stems["sfx"] * np.float32(db(-3.0))
     mix += stems["ambience"] * duck_a[:, None]
@@ -127,7 +135,9 @@ def limiter(x, ceiling_db=CEILING_DBTP, lookahead=0.004, release=0.12):
     return x.astype(np.float32, copy=False)
 
 
-def master(mix, work_dir: Path, out_path: Path, log=print):
+def master(mix, work_dir: Path, out_path: Path, log=print, ceiling=CEILING_DBTP):
+    """-14 LUFS integrated, true peak <= ceiling. ceiling -1.5 leaves room for AAC encoder overshoot so the
+    delivered MP4 still measures <= -1 dBTP."""
     work_dir.mkdir(parents=True, exist_ok=True)
     pre = work_dir / "premaster.wav"
     sf.write(pre, mix, SR, subtype="FLOAT")
@@ -136,11 +146,11 @@ def master(mix, work_dir: Path, out_path: Path, log=print):
         raise FilmError("mix is silent")
     y = mix * np.float32(db(TARGET_LUFS - m["lufs"]))
     for it in range(4):
-        y = limiter(y)
+        y = limiter(y, ceiling_db=ceiling)
         sf.write(out_path, y, SR, subtype="PCM_24")
         m = measure(out_path)
         log(f"  master pass {it + 1}: {m['lufs']:.1f} LUFS, true peak {m['true_peak']:.1f} dBTP")
-        if abs(m["lufs"] - TARGET_LUFS) <= 0.3 and (m["true_peak"] or -99) <= CEILING_DBTP + 0.05:
+        if abs(m["lufs"] - TARGET_LUFS) <= 0.3 and (m["true_peak"] or -99) <= ceiling + 0.05:
             break
         y = y * np.float32(db(TARGET_LUFS - m["lufs"]))
     pre.unlink(missing_ok=True)

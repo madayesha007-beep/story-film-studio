@@ -1,6 +1,6 @@
 [project]
 name = "story-film-studio"
-version = "1.1.1"
+version = "1.2.0"
 requires-python = ">=3.10"
 
 [tool.ruff]
@@ -15,6 +15,7 @@ ignore = ["E741", "B008", "B023", "B904", "B905", "E731", "E743", "UP031", "UP02
 [tool.ruff.lint.per-file-ignores]
 "packaging/studio.spec" = ["F821"]
 "tests/*" = ["E402"]
+"engine/auto/blueprints/*" = ["E501"]  # story prose: one sentence per string
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -605,3 +605,57 @@ th {
 .writer h3 {
   font-size: 15px;
 }
+
+/* quick film (v1.2) */
+.chip.sel {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.chip .dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.notice.bad {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+table.stages td {
+  padding: 8px 6px;
+  vertical-align: middle;
+}
+table.stages tr.run td {
+  color: var(--accent);
+}
+table.stages .bar {
+  height: 6px;
+}
+table.stages .bar > div {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 4px;
+}
+.ok {
+  color: var(--ok);
+}
+.bad {
+  color: var(--bad);
+}
+label.radio {
+  display: block;
+  margin: 6px 0;
+  color: var(--text);
+  cursor: pointer;
+}
+.beat {
+  margin: 10px 0;
+}
+pre.log {
+  max-height: 260px;
+  overflow: auto;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
