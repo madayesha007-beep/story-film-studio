@@ -172,7 +172,7 @@ def make_teasers(af, st, pl, pdir: Path) -> list[str]:
         pl_t, _clips, _ = af._compile(tl, wd)
         W, H = (540, 960) if af.preview else (1080, 1920)
         out = sdir / f"teaser_{k:02d}.mp4"
-        af.render_one(pl_t, out, "9x16", W, H, True, wd, label=f"Shorts teaser {k}", frac=(0.9, 0.95))
+        af.render_one(pl_t, out, "9x16", W, H, True, wd, label=f"Shorts teaser {k}", frac=(0.9, 0.95), workers=2)
         paths.append(str(out))
         af.log(f"  teaser {k}: {fmt_time(pl_t['duration'])}")
     return paths

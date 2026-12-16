@@ -302,7 +302,7 @@ class AutoFilm:
         return pl, tuning
 
     # ------------------------------------------------------------ 5-7 video, audio, encode
-    def render_one(self, pl, out_mp4: Path, fmt, W, H, vertical, workdir: Path, label="video", frac=(0.0, 1.0)):
+    def render_one(self, pl, out_mp4: Path, fmt, W, H, vertical, workdir: Path, label="video", frac=(0.0, 1.0), workers=None):
         """plan -> mastered, muxed MP4 (video chunks cached for resume)."""
         workdir.mkdir(parents=True, exist_ok=True)
         plan_path = workdir / "plan.json"
@@ -320,6 +320,10 @@ class AutoFilm:
             del stems
             loud = mix.master(mixed, workdir, master, log=self.log, ceiling=-2.0)
             loud_f.write_text(json.dumps({"key": akey, **loud}))
+            del mixed, clips
+        import gc
+
+        gc.collect()  # free the audio buffers before the render workers start
         self.check_cancel()
         vid = workdir / "video.mp4"
         self.log(f"Rendering {label} {W}x{H} ...")
@@ -332,7 +336,7 @@ class AutoFilm:
             vertical,
             0.0,
             pl["duration"],
-            self.s.get("workers") or min(3, default_workers()),
+            workers or self.s.get("workers") or min(3, default_workers()),
             crf=20,
             preset="veryfast",
             log=self.log,

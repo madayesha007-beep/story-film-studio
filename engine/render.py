@@ -854,7 +854,13 @@ def render_video(
     start = time.time()
     if todo:
         ctx = get_context(os.environ.get("STORY_FILM_MP") or ("spawn" if os.name == "nt" else "fork"))
-        pool = ctx.Pool(min(workers, len(todo)), initializer=_init_worker, initargs=(str(plan_path), W, H, vertical))
+        # workers are recycled every 4 chunks so their drawing caches cannot grow over a long film
+        pool = ctx.Pool(
+            min(workers, len(todo)),
+            initializer=_init_worker,
+            initargs=(str(plan_path), W, H, vertical),
+            maxtasksperchild=4,
+        )
         try:
             fresh = 0
             for n in pool.imap_unordered(_render_chunk, todo):
