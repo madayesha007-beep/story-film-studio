@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 from pathlib import Path
 
@@ -28,8 +29,53 @@ def _engine():
             )
         from kokoro_onnx import Kokoro
 
-        _kokoro = Kokoro(str(KOKORO_MODEL), str(KOKORO_VOICES))
+        try:
+            from kokoro_onnx.config import EspeakConfig
+
+            cfg = EspeakConfig(data_path=_espeak_data_path())
+        except Exception:
+            cfg = None
+        _kokoro = Kokoro(str(KOKORO_MODEL), str(KOKORO_VOICES), espeak_config=cfg)
     return _kokoro
+
+
+def _ascii(p: str) -> bool:
+    try:
+        p.encode("ascii")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+def _espeak_data_path() -> str | None:
+    """espeak-ng (C library) opens its data with ANSI paths and exits the whole process if the path has letters
+    like 'ü' (an install folder or a Windows user name). Use the 8.3 short path, or a one-time ASCII-only copy."""
+    import espeakng_loader
+
+    src = espeakng_loader.get_data_path()
+    if os.name != "nt" or _ascii(str(src)):
+        return src
+    try:
+        import ctypes
+
+        buf = ctypes.create_unicode_buffer(32768)
+        if ctypes.windll.kernel32.GetShortPathNameW(str(src), buf, 32768) and _ascii(buf.value):
+            return buf.value
+    except Exception:
+        pass
+    import shutil
+
+    for base in (os.environ.get("ProgramData") or r"C:\ProgramData", os.environ.get("PUBLIC") or r"C:\Users\Public", "C:\\"):
+        dest = Path(base) / "StoryFilmStudio" / "espeak-ng-data"
+        if not _ascii(str(dest)):
+            continue
+        try:
+            if not (dest / "phontab").exists():
+                shutil.copytree(src, dest, dirs_exist_ok=True)
+            return str(dest)
+        except OSError:
+            continue
+    return src
 
 
 def voices():
