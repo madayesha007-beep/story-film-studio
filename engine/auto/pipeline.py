@@ -218,6 +218,8 @@ class AutoFilm:
         t0 = time.time()
         for i, sent in enumerate(sents):
             self.check_cancel()
+            if i < 3:
+                self.log(f"  voicing {i + 1}: {sent[:60]}")
             chain.synth(sent, voice, round(speed * 1.0, 3), self.p["language"])
             if i % 10 == 9 or i == len(sents) - 1:
                 self.progress("voice", (i + 1) / len(sents), f"{i + 1}/{len(sents)} sentences")

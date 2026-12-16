@@ -207,7 +207,7 @@ def test_analytics_maps_drops_to_beats(tmp_path):
 
 
 def test_secrets_round_trip(monkeypatch):
-    from studio import secrets
+    from studio import keystore as secrets
 
     enc = secrets.protect("AIzaTEST-123")
     assert enc and "AIzaTEST" not in enc and secrets.reveal(enc) == "AIzaTEST-123"

@@ -36,7 +36,7 @@ DEFAULTS = {
 
 
 def load() -> dict:
-    from .secrets import SECRET_KEYS, reveal
+    from .keystore import SECRET_KEYS, reveal
 
     s = dict(DEFAULTS)
     try:
@@ -54,7 +54,7 @@ def load() -> dict:
 
 def save(s: dict) -> None:
     SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    from .secrets import SECRET_KEYS, protect
+    from .keystore import SECRET_KEYS, protect
 
     clean = {k: s.get(k, v) for k, v in DEFAULTS.items()}
     clean["projects_dir"] = s.get("projects_dir") or ""

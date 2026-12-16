@@ -21,14 +21,24 @@ def main():
         f = open(LOGS / name, "w", encoding="utf-8", buffering=1)
         sys.stdout = sys.stdout or f
         sys.stderr = sys.stderr or f
-    if "--selftest-auto" in sys.argv:
-        from studio.selftest import run_auto
+    if "--selftest-auto" in sys.argv or "--selftest" in sys.argv:
+        # a windowed .exe shows uncaught errors in a dialog, not in the log: print the traceback ourselves
+        import faulthandler
+        import traceback
 
-        sys.exit(run_auto(sys.argv))
-    if "--selftest" in sys.argv:
-        from studio.selftest import run
+        try:
+            faulthandler.enable(file=sys.stderr)
+        except Exception:
+            pass
+        try:
+            from studio.selftest import run, run_auto
 
-        sys.exit(run(sys.argv))
+            code = run_auto(sys.argv) if "--selftest-auto" in sys.argv else run(sys.argv)
+        except BaseException:
+            print("SELFTEST CRASHED:\n" + traceback.format_exc(), flush=True)
+            code = 1
+        sys.stdout.flush()
+        sys.exit(code)
     import webview
 
     from studio import APP_NAME, __version__
