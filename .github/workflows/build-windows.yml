@@ -117,9 +117,14 @@ jobs:
           if ($p.ExitCode -ne 0) { Write-Error "Installer failed: $($p.ExitCode)"; exit 1 }
           $exe = Join-Path $dir "StoryFilmStudio.exe"
           if (-not (Test-Path $exe)) { Write-Error "Installed app not found at $exe"; exit 1 }
-          $p = Start-Process -FilePath $exe -ArgumentList "--selftest-auto","3" -Wait -PassThru
+          # wait for the app process only (Start-Process -Wait would also wait for every descendant), max 60 min
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest-auto","3" -PassThru
+          $null = $p.Handle
+          $finished = $p.WaitForExit(3600000)
+          if (-not $finished) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
           $log = Join-Path $env:LOCALAPPDATA "StoryFilmStudio\logs\selftest_auto.log"
-          if (Test-Path $log) { Get-Content $log -Tail 120 }
+          if (Test-Path $log) { Get-Content $log -Tail 150 }
+          if (-not $finished) { Write-Error "One-click self-test did not finish within 60 minutes"; exit 1 }
           if ($p.ExitCode -ne 0) { Write-Error "One-click self-test failed with exit code $($p.ExitCode)"; exit 1 }
 
       - name: Publish release
