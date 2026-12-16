@@ -113,8 +113,15 @@ jobs:
         run: |
           $setup = Get-ChildItem packaging\Output\*.exe | Select-Object -First 1
           $dir = Join-Path $env:RUNNER_TEMP "Story Film Studio ü"
-          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=`"$dir`"" -Wait -PassThru
+          # a silent install starts the app at the end (that is how auto-update reopens it): wait for the installer
+          # process only, then close the window it opened (Start-Process -Wait would wait for that window forever)
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=`"$dir`"" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(600000)) { Write-Error "Installer did not finish in 10 minutes"; exit 1 }
           if ($p.ExitCode -ne 0) { Write-Error "Installer failed: $($p.ExitCode)"; exit 1 }
+          Start-Sleep -Seconds 5
+          Get-Process StoryFilmStudio -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 2
           $exe = Join-Path $dir "StoryFilmStudio.exe"
           if (-not (Test-Path $exe)) { Write-Error "Installed app not found at $exe"; exit 1 }
           # wait for the app process only (Start-Process -Wait would also wait for every descendant), max 60 min
