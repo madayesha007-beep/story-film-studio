@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 from .. import mix, render
-from ..common import FPS, SR, FilmError, ffmpeg_bin, fmt_time, proc_kwargs
+from ..common import FPS, SR, FilmError, default_workers, ffmpeg_bin, fmt_time, proc_kwargs
 from . import lint as L
 from .builder import build_timeline
 from .similarity import History
@@ -309,7 +309,7 @@ class AutoFilm:
         plan_path.write_text(json.dumps(pl))
         # audio
         master = workdir / "master.wav"
-        akey = _h(pl["voice_clips"], pl["events"], pl["music"], pl["ambience"], pl["duration"], pl.get("mix"), "a2")
+        akey = _h(pl["voice_clips"], pl["events"], pl["music"], pl["ambience"], pl["duration"], pl.get("mix"), "a3")
         loud_f = workdir / "loudness.json"
         if not (master.exists() and loud_f.exists() and json.loads(loud_f.read_text()).get("key") == akey):
             self.progress("audio", 0.1, label)
@@ -318,7 +318,7 @@ class AutoFilm:
             stems, _used = mix.build_stems(pl, clips, log=lambda m: None)
             mixed = mix.mixdown(stems, pl.get("mix"))
             del stems
-            loud = mix.master(mixed, workdir, master, log=self.log, ceiling=-1.6)
+            loud = mix.master(mixed, workdir, master, log=self.log, ceiling=-2.0)
             loud_f.write_text(json.dumps({"key": akey, **loud}))
         self.check_cancel()
         vid = workdir / "video.mp4"
@@ -332,7 +332,7 @@ class AutoFilm:
             vertical,
             0.0,
             pl["duration"],
-            self.s.get("workers") or None,
+            self.s.get("workers") or min(3, default_workers()),
             crf=20,
             preset="veryfast",
             log=self.log,
