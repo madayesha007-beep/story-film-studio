@@ -82,5 +82,14 @@ Supporting modules:
 | `engine/auto/questions.py` | final question candidates and scoring, title and hook variants |
 | `engine/auto/similarity.py` | duplicate guard against the user's earlier stories |
 | `engine/auto/analytics.py` | YouTube Studio CSV import -> drop-off beats -> `learnings.json` |
-| `studio/autofilm.py` | app side: settings, writer choice, jobs, review edits |
+| `engine/auto/builder.py` | story.json -> engine timeline: sets, palettes, staging, poses, moves, props, camera, interrupts, cards |
+| `engine/auto/voice.py` | provider chain (Kokoro / edge-tts / ElevenLabs), retry -> fallback -> captions-only, -16 LUFS, word timings |
+| `engine/auto/lint.py` | the 10 retention checks; re-run on the real audio timing after voicing |
+| `engine/auto/package.py` | titles, description with chapters, tags, thumbnails A/B, SRT, 3 Shorts teasers, licences, output folder |
+| `engine/auto/verify.py` | acceptance checks on the real files: ffprobe, faststart, loudness (ebur128 + loudnorm), caption drift |
+| `engine/cards.py` | on-screen UI cards: phone, comments, scoreboard, thought bubble, counter, clock, stamp |
+| `studio/autofilm.py` | app side: projects, the generate job with per-stage progress, review edits, analytics import |
 | `studio/secrets.py` | API keys encrypted with Windows DPAPI |
+| `studio/selftest.py` | `--selftest` (old flow) and `--selftest-auto 3` (full one-click project, used by CI after a fresh install) |
+
+Command line: `python -m engine.auto make|verify|lint|learn` (see `engine/auto/__main__.py`).
