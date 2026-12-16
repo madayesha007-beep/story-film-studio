@@ -49,7 +49,7 @@ Each project writes `sources_and_licenses.txt` with the exact voices and writer 
 | python-docx | MIT |
 | edge-tts (optional voice) | LGPL-3.0-only AND MIT |
 | aiohttp | Apache-2.0 AND MIT |
-| **FFmpeg** (BtbN `win64-gpl` build, includes x264) | **GPL-3.0** |
+| **FFmpeg** (gyan.dev `release-essentials` build, includes x264; BtbN `win64-gpl` as fallback) | **GPL-3.0** |
 | Python runtime | PSF License |
 | PyInstaller bootloader | GPL-2.0 with the bootloader exception (does not affect the app) |
 | Lucide icons | ISC |
